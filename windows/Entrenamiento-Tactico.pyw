@@ -5,6 +5,7 @@ import time
 import winsound
 import threading
 import webbrowser
+import webbrowser
 
 BG="#0B1020"
 FG="#F8FAFC"
@@ -64,6 +65,13 @@ class Timer:
         frame.pack(side="bottom",pady=4)
         for title,url in [("Maycol Pérez" if compact else "Programador: Maycol Pérez","https://djmaykiss.github.io/Minuevocurriculum/"),("Markingwebs" if compact else "© 2026 Todos los derechos reservados · Markingwebs","https://markingwebs.com/")]:
             link=tk.Label(frame,text=title,fg="#94A3B8",bg=BG,font=("Segoe UI",9 if compact else 10,"underline"),cursor="hand2")
+            link.pack()
+            link.bind("<Button-1>",lambda e,u=url:webbrowser.open(u))
+    def credits(self,parent,bottom=True):
+        frame=tk.Frame(parent,bg=BG)
+        frame.pack(side="bottom" if bottom else "top",pady=4)
+        for title,url in [("Programador: Maycol Pérez","https://djmaykiss.github.io/Minuevocurriculum/"),("© 2026 Todos los derechos reservados · Markingwebs","https://markingwebs.com/")]:
+            link=tk.Label(frame,text=title,bg=BG,fg="#94A3B8",font=("Segoe UI",9,"underline"),cursor="hand2")
             link.pack()
             link.bind("<Button-1>",lambda e,u=url:webbrowser.open(u))
     def cards(self,parent):
