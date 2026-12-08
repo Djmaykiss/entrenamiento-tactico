@@ -1,7 +1,7 @@
 name: Compilar Windows
 on:
   push:
-    branches: [develop, testing]
+    branches: [testing]
     paths:
       - 'windows/**'
       - '.github/workflows/windows.yml'
