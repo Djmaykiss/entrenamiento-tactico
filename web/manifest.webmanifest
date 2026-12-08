@@ -2,7 +2,7 @@
   "name": "Entrenamiento Táctico",
   "short_name": "Táctico",
   "lang": "es",
-  "start_url": "/",
+  "start_url": "/entrenar.html",
   "scope": "/",
   "display": "standalone",
   "background_color": "#15191f",
