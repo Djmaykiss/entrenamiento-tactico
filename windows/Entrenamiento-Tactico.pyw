@@ -76,7 +76,8 @@ class Timer:
         self.label(self.panel,var=self.score,size=16).pack(pady=6)
         self.label(self.panel,var=self.status,color="#aab4c0").pack(pady=5)
         tk.Checkbutton(self.panel,text="Avisos sonoros: 60, 30 y 10 segundos",variable=self.sound,bg=BG,fg=FG,selectcolor=BG,activebackground=BG,activeforeground=FG).pack()
-        self.finish_btn=self.button(self.panel,"Terminar entrenamiento",self.finish);self.finish_btn.pack(fill="x",pady=12)
+        self.finish_btn=self.button(self.panel,"Terminar entrenamiento",self.finish);self.finish_btn.pack(fill="x",pady=6)
+        self.label(self.panel,"Programador: Maycol Pérez",size=10,color="#aab4c0").pack(side="bottom",pady=4)
         self.bubble=tk.Frame(self.root,bg=BG,highlightbackground=GREEN,highlightthickness=2)
         drag=self.label(self.bubble,"⠿ Arrastrar · Entrenamiento",size=10,color="#aab4c0");drag.pack(fill="x")
         drag.bind("<ButtonPress-1>",self.drag_start);drag.bind("<B1-Motion>",self.drag_move)
@@ -88,7 +89,8 @@ class Timer:
         self.button(bar,"▶/Ⅱ",self.toggle).pack(side="left",padx=2)
         self.bfail=self.button(bar,"✗",lambda:self.record(False),"#852f36");self.bfail.pack(side="left",padx=2)
         self.button(bar,"↗",lambda:self.set_mode("normal")).pack(side="left",padx=2)
-        self.button(self.bubble,"Terminar",self.finish).pack(pady=(0,4))
+        self.button(self.bubble,"Terminar",self.finish).pack(pady=(0,2))
+        self.label(self.bubble,"Maycol Pérez",size=9,color="#aab4c0").pack()
         self.summary=tk.Frame(self.root,bg=BG)
         self.label(self.summary,"♞ Entrenamiento finalizado",size=22).pack(pady=24)
         self.label(self.summary,"TIEMPO TOTAL DE ENTRENAMIENTO",size=11,color="#aab4c0").pack()
@@ -97,6 +99,7 @@ class Timer:
         self.label(self.summary,var=self.summary_details,size=13,color="#aab4c0").pack(pady=12)
         self.button(self.summary,"Nuevo entrenamiento",self.new_session,"#206b45").pack(pady=20)
         self.button(self.summary,"Cerrar",self.close).pack()
+        self.label(self.summary,"Programador: Maycol Pérez",size=10,color="#aab4c0").pack(side="bottom",pady=8)
         self.root.bind("<Escape>",lambda e:self.set_mode("normal"))
     def set_mode(self,mode):
         if self.ended:return
@@ -110,7 +113,7 @@ class Timer:
             self.root.minsize(200,110)
             self.root.overrideredirect(True)
             self.root.attributes("-topmost",True)
-            self.root.geometry("280x205+100+100")
+            self.root.geometry("280x225+100+100")
             self.bubble.pack(fill="both",expand=True)
         else:
             self.root.minsize(350,680)
