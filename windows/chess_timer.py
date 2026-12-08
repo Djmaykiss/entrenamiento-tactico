@@ -4,6 +4,7 @@ from tkinter import messagebox
 import time
 import winsound
 import threading
+import webbrowser
 
 BG="#0B1020"
 FG="#F8FAFC"
@@ -58,6 +59,13 @@ class Timer:
         return b
     def label(self,parent,text="",var=None,size=12,color=FG):
         return tk.Label(parent,text=text,textvariable=var,bg=BG,fg=color,font=("Segoe UI",size))
+    def credits(self,parent,compact=False):
+        frame=tk.Frame(parent,bg=BG)
+        frame.pack(side="bottom",pady=4)
+        for title,url in [("Maycol Pérez" if compact else "Programador: Maycol Pérez","https://djmaykiss.github.io/Minuevocurriculum/"),("Markingwebs" if compact else "© 2026 Todos los derechos reservados · Markingwebs","https://markingwebs.com/")]:
+            link=tk.Label(frame,text=title,fg="#94A3B8",bg=BG,font=("Segoe UI",9 if compact else 10,"underline"),cursor="hand2")
+            link.pack()
+            link.bind("<Button-1>",lambda e,u=url:webbrowser.open(u))
     def cards(self,parent):
         row=tk.Frame(parent,bg=BG)
         row.pack(fill="x",pady=8)
@@ -98,7 +106,7 @@ class Timer:
         self.label(self.panel,var=self.status,color="#94A3B8").pack(pady=5)
         tk.Checkbutton(self.panel,text="Avisos sonoros: 60, 30 y 10 segundos",variable=self.sound,bg=BG,fg=FG,selectcolor=BG,activebackground=BG,activeforeground=FG).pack()
         self.finish_btn=self.button(self.panel,"Terminar entrenamiento",self.finish);self.finish_btn.pack(fill="x",pady=6)
-        self.label(self.panel,"Programador: Maycol Pérez",size=10,color="#94A3B8").pack(side="bottom",pady=4)
+        self.credits(self.panel)
         self.bubble=tk.Frame(self.root,bg=BG,highlightbackground=GREEN,highlightthickness=2)
         drag=self.label(self.bubble,"⠿ Arrastrar · Entrenamiento",size=10,color="#94A3B8");drag.pack(fill="x")
         drag.bind("<ButtonPress-1>",self.drag_start);drag.bind("<B1-Motion>",self.drag_move)
@@ -112,7 +120,7 @@ class Timer:
         self.bfail=self.button(bar,"✗",lambda:self.record(False),"#642d3b");self.bfail.pack(side="left",padx=2)
         self.button(bar,"↗",lambda:self.set_mode("normal")).pack(side="left",padx=2)
         self.button(self.bubble,"Terminar",self.finish).pack(pady=(0,2))
-        self.label(self.bubble,"Maycol Pérez",size=9,color="#94A3B8").pack()
+        self.credits(self.bubble,True)
         self.summary=tk.Frame(self.root,bg=BG)
         self.label(self.summary,"♞ Entrenamiento finalizado",size=22).pack(pady=24)
         self.label(self.summary,"TIEMPO TOTAL DE ENTRENAMIENTO",size=11,color="#94A3B8").pack()
@@ -121,7 +129,7 @@ class Timer:
         self.label(self.summary,var=self.summary_details,size=13,color="#94A3B8").pack(pady=12)
         self.button(self.summary,"Nuevo entrenamiento",self.new_session,"#145344").pack(pady=20)
         self.button(self.summary,"Cerrar",self.close).pack()
-        self.label(self.summary,"Programador: Maycol Pérez",size=10,color="#94A3B8").pack(side="bottom",pady=8)
+        self.credits(self.summary)
         self.root.bind("<Escape>",lambda e:self.set_mode("normal"))
     def set_mode(self,mode):
         if self.ended:return
@@ -135,7 +143,7 @@ class Timer:
             self.root.minsize(200,110)
             self.root.overrideredirect(True)
             self.root.attributes("-topmost",True)
-            self.root.geometry("280x245+100+100")
+            self.root.geometry("280x265+100+100")
             self.bubble.pack(fill="both",expand=True)
         else:
             self.root.minsize(350,720)
