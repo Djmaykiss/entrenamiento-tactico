@@ -5,7 +5,6 @@ import time
 import winsound
 import threading
 import webbrowser
-import webbrowser
 
 BG="#0B1020"
 FG="#F8FAFC"
@@ -61,19 +60,12 @@ class Timer:
         return b
     def label(self,parent,text="",var=None,size=12,color=FG):
         return tk.Label(parent,text=text,textvariable=var,bg=BG,fg=color,font=("Segoe UI",size))
-    def credits(self,parent,compact=False):
-        frame=tk.Frame(parent,bg=BG)
-        frame.pack(side="bottom",pady=4)
-        for title,url in [("Michael Pérez" if compact else "Programador: Michael Pérez","https://djmaykiss.github.io/Minuevocurriculum/"),("Markingwebs" if compact else "© 2026 Todos los derechos reservados · Markingwebs","https://markingwebs.com/")]:
-            link=tk.Label(frame,text=title,fg="#94A3B8",bg=BG,font=("Segoe UI",9 if compact else 10,"underline"),cursor="hand2")
-            link.pack()
-            link.bind("<Button-1>",lambda e,u=url:webbrowser.open(u))
-    def credits(self,parent,bottom=True):
+    def credits(self,parent,bottom=True,compact=False):
         frame=tk.Frame(parent,bg=BG)
         frame.pack(side="bottom" if bottom else "top",pady=4)
-        for title,url in [("Programador: Michael Pérez","https://djmaykiss.github.io/Minuevocurriculum/"),("© 2026 Todos los derechos reservados · Markingwebs","https://markingwebs.com/")]:
-            link=tk.Label(frame,text=title,bg=BG,fg="#94A3B8",font=("Segoe UI",9,"underline"),cursor="hand2")
-            link.pack()
+        for title,url in [("Michael Pérez" if compact else "Programador: Michael Pérez","https://djmaykiss.github.io/Minuevocurriculum/"),("Markingwebs" if compact else "© 2026 Todos los derechos reservados · Markingwebs","https://markingwebs.com/")]:
+            link=tk.Label(frame,text=title,bg=BG,fg="#94A3B8",font=("Segoe UI",8 if compact else 9,"underline"),cursor="hand2")
+            link.pack(side="left",padx=4) if compact else link.pack()
             link.bind("<Button-1>",lambda e,u=url:webbrowser.open(u))
     def cards(self,parent):
         row=tk.Frame(parent,bg=BG)
@@ -88,7 +80,9 @@ class Timer:
         style.theme_use("clam")
         style.configure("Timer.Horizontal.TProgressbar",troughcolor="#263246",background=GREEN,bordercolor=BG,lightcolor=GREEN,darkcolor=GREEN,thickness=7)
         self.panel=tk.Frame(self.root,bg=BG)
-        self.panel.pack(fill="both",expand=True,padx=18,pady=15)
+        self.panel.pack(fill="both",expand=True,padx=18,pady=10)
+        self.finish_btn=self.button(self.panel,"Terminar entrenamiento",self.finish,"#145344");self.finish_btn.pack(side="bottom",fill="x",pady=(4,0))
+        self.credits(self.panel)
         self.label(self.panel,"♞ Entrenamiento Táctico",size=22).pack(pady=(6,0))
         self.label(self.panel,"Cálculo · Táctica · Concentración",size=10,color="#94A3B8").pack(pady=(0,8))
         modes=tk.Frame(self.panel,bg=BG);modes.pack(pady=5)
@@ -114,15 +108,13 @@ class Timer:
         self.cards(self.panel)
         self.label(self.panel,var=self.status,color="#94A3B8").pack(pady=5)
         tk.Checkbutton(self.panel,text="Avisos sonoros: 60, 30 y 10 segundos",variable=self.sound,bg=BG,fg=FG,selectcolor=BG,activebackground=BG,activeforeground=FG).pack()
-        self.finish_btn=self.button(self.panel,"Terminar entrenamiento",self.finish);self.finish_btn.pack(fill="x",pady=6)
-        self.credits(self.panel)
         self.bubble=tk.Frame(self.root,bg=BG,highlightbackground=GREEN,highlightthickness=2)
         drag=self.label(self.bubble,"⠿ Arrastrar · Entrenamiento",size=10,color="#94A3B8");drag.pack(fill="x")
         drag.bind("<ButtonPress-1>",self.drag_start);drag.bind("<B1-Motion>",self.drag_move)
         sizes=tk.Frame(self.bubble,bg=BG);sizes.pack(fill="x",pady=2)
-        self.button(sizes,"−",lambda:self.resize_bubble(-1)).pack(side="left",padx=5)
+        self.shrink_btn=self.button(sizes,"−",lambda:self.resize_bubble(-1));self.shrink_btn.pack(side="left",padx=5)
         self.size_label=self.label(sizes,"Normal",size=10,color="#94A3B8");self.size_label.pack(side="left",expand=True)
-        self.button(sizes,"+",lambda:self.resize_bubble(1)).pack(side="right",padx=5)
+        self.grow_btn=self.button(sizes,"+",lambda:self.resize_bubble(1));self.grow_btn.pack(side="right",padx=5)
         self.small=self.label(self.bubble,var=self.clock,size=34,color=GREEN);self.small.pack(fill="both",expand=True)
         self.small.bind("<ButtonPress-1>",self.drag_start);self.small.bind("<B1-Motion>",self.drag_move)
         self.label(self.bubble,var=self.bubble_clock,size=11,color="#94A3B8").pack()
@@ -133,7 +125,7 @@ class Timer:
         self.bfail=self.button(bar,"✗",lambda:self.record(False),"#642d3b");self.bfail.pack(side="left",padx=2)
         self.button(bar,"↗",lambda:self.set_mode("normal")).pack(side="left",padx=2)
         self.button(self.bubble,"Terminar",self.finish).pack(pady=(0,2))
-        self.credits(self.bubble,True)
+        self.credits(self.bubble,compact=True)
         self.summary=tk.Frame(self.root,bg=BG)
         self.label(self.summary,"♞ Entrenamiento finalizado",size=22).pack(pady=24)
         self.label(self.summary,"TIEMPO TOTAL DE ENTRENAMIENTO",size=11,color="#94A3B8").pack()
@@ -144,6 +136,7 @@ class Timer:
         self.button(self.summary,"Cerrar",self.close).pack()
         self.credits(self.summary)
         self.root.bind("<Escape>",lambda e:self.set_mode("normal"))
+        self.root.bind("<Control-Return>",lambda e:self.finish())
     def set_mode(self,mode):
         if self.ended:return
         if self.mode=="normal":self.normal_geometry=self.root.geometry()
@@ -162,16 +155,18 @@ class Timer:
         else:
             self.root.minsize(350, min(720,self.root.winfo_screenheight()-100))
             self.root.geometry(getattr(self,"normal_geometry","540x790"))
-            self.panel.pack(fill="both",expand=True,padx=18,pady=15)
+            self.panel.pack(fill="both",expand=True,padx=18,pady=10)
             if mode=="full":self.root.attributes("-fullscreen",True)
     def resize_bubble(self,delta):
         self.bubble_level=max(0,min(3,self.bubble_level+delta))
-        w,h,f,name=[(250,300,30,"Pequeña"),(280,320,38,"Normal"),(350,365,52,"Grande"),(440,420,68,"Muy grande")][self.bubble_level]
+        w,h,f,name=[(250,300,30,"Pequeña"),(290,340,38,"Normal"),(370,400,52,"Grande"),(460,470,68,"Muy grande")][self.bubble_level]
         self.small.configure(font=("Segoe UI",f,"bold"))
         self.size_label.configure(text=name)
+        self.shrink_btn.configure(state="disabled" if self.bubble_level==0 else "normal")
+        self.grow_btn.configure(state="disabled" if self.bubble_level==3 else "normal")
         self.root.update_idletasks()
-        w=min(max(w,self.bubble.winfo_reqwidth()),self.root.winfo_screenwidth())
-        h=min(max(h,self.bubble.winfo_reqheight()),self.root.winfo_screenheight()-50)
+        w=min(w,self.root.winfo_screenwidth())
+        h=min(h,self.root.winfo_screenheight()-50)
         x=max(0,min(self.root.winfo_x(),self.root.winfo_screenwidth()-w))
         y=max(0,min(self.root.winfo_y(),self.root.winfo_screenheight()-h))
         self.root.geometry(f"{w}x{h}+{x}+{y}")
