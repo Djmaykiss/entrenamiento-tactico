@@ -14,8 +14,8 @@ class Timer:
         self.root=tk.Tk()
         self.root.title("Entrenamiento Táctico")
         self.root.configure(bg=BG)
-        self.root.geometry("490x570")
-        self.root.minsize(350,450)
+        self.root.geometry("510x740")
+        self.root.minsize(350,680)
         self.root.protocol("WM_DELETE_WINDOW",self.close)
         self.duration=300
         self.left=300
@@ -31,6 +31,12 @@ class Timer:
         self.sound=tk.BooleanVar(value=True)
         self.clock=tk.StringVar(value="05:00")
         self.score=tk.StringVar()
+        self.session_start=None
+        self.session_end=None
+        self.total_clock=tk.StringVar(value="00:00:00")
+        self.bubble_clock=tk.StringVar(value="Total 00:00:00")
+        self.summary_score=tk.StringVar()
+        self.summary_details=tk.StringVar()
         self.exercise=tk.StringVar()
         self.status=tk.StringVar(value="Listo para comenzar")
         self.start_label=tk.StringVar(value="Iniciar")
@@ -51,8 +57,10 @@ class Timer:
         modes=tk.Frame(self.panel,bg=BG);modes.pack(pady=5)
         for label,mode in [("Normal","normal"),("Pantalla completa","full"),("Burbuja","float")]:
             self.button(modes,label,lambda m=mode:self.set_mode(m)).pack(side="left",padx=3)
-        self.label(self.panel,var=self.exercise).pack(pady=8)
-        self.big=self.label(self.panel,var=self.clock,size=64,color=GREEN);self.big.pack(pady=5)
+        self.label(self.panel,"TIEMPO TOTAL DE ENTRENAMIENTO",size=10,color="#aab4c0").pack(pady=(6,0))
+        self.label(self.panel,var=self.total_clock,size=26).pack()
+        self.label(self.panel,var=self.exercise).pack(pady=5)
+        self.big=self.label(self.panel,var=self.clock,size=54,color=GREEN);self.big.pack(pady=2)
         settings=tk.Frame(self.panel,bg=BG);settings.pack(pady=8)
         self.label(settings,"Min").pack(side="left")
         tk.Entry(settings,textvariable=self.minutes,width=4,font=("Segoe UI",14)).pack(side="left",padx=5)
@@ -74,11 +82,21 @@ class Timer:
         drag.bind("<ButtonPress-1>",self.drag_start);drag.bind("<B1-Motion>",self.drag_move)
         self.small=self.label(self.bubble,var=self.clock,size=34,color=GREEN);self.small.pack(fill="both",expand=True)
         self.small.bind("<ButtonPress-1>",self.drag_start);self.small.bind("<B1-Motion>",self.drag_move)
+        self.label(self.bubble,var=self.bubble_clock,size=11,color="#aab4c0").pack()
         bar=tk.Frame(self.bubble,bg=BG);bar.pack(pady=3)
         self.bok=self.button(bar,"✓",lambda:self.record(True),"#206b45");self.bok.pack(side="left",padx=2)
         self.button(bar,"▶/Ⅱ",self.toggle).pack(side="left",padx=2)
         self.bfail=self.button(bar,"✗",lambda:self.record(False),"#852f36");self.bfail.pack(side="left",padx=2)
         self.button(bar,"↗",lambda:self.set_mode("normal")).pack(side="left",padx=2)
+        self.button(self.bubble,"Terminar",self.finish).pack(pady=(0,4))
+        self.summary=tk.Frame(self.root,bg=BG)
+        self.label(self.summary,"♞ Entrenamiento finalizado",size=22).pack(pady=24)
+        self.label(self.summary,"TIEMPO TOTAL DE ENTRENAMIENTO",size=11,color="#aab4c0").pack()
+        self.label(self.summary,var=self.total_clock,size=46,color=GREEN).pack(pady=10)
+        self.label(self.summary,var=self.summary_score,size=20).pack(pady=16)
+        self.label(self.summary,var=self.summary_details,size=13,color="#aab4c0").pack(pady=12)
+        self.button(self.summary,"Nuevo entrenamiento",self.new_session,"#206b45").pack(pady=20)
+        self.button(self.summary,"Cerrar",self.close).pack()
         self.root.bind("<Escape>",lambda e:self.set_mode("normal"))
     def set_mode(self,mode):
         if self.ended:return
@@ -92,11 +110,11 @@ class Timer:
             self.root.minsize(200,110)
             self.root.overrideredirect(True)
             self.root.attributes("-topmost",True)
-            self.root.geometry("260x145+100+100")
+            self.root.geometry("280x205+100+100")
             self.bubble.pack(fill="both",expand=True)
         else:
-            self.root.minsize(350,450)
-            self.root.geometry(getattr(self,"normal_geometry","490x570"))
+            self.root.minsize(350,680)
+            self.root.geometry(getattr(self,"normal_geometry","510x740"))
             self.panel.pack(fill="both",expand=True,padx=18,pady=15)
             if mode=="full":self.root.attributes("-fullscreen",True)
     def drag_start(self,e):
@@ -110,7 +128,17 @@ class Timer:
                 for f,d in ([(950,220),(650,220)]*3 if alarm else [(880,170)]):winsound.Beep(f,d)
             except RuntimeError:pass
         threading.Thread(target=play,daemon=True).start()
+    @staticmethod
+    def format_time(value):
+        n=max(0,int(value))
+        return f"{n//3600:02d}:{(n//60)%60:02d}:{n%60:02d}"
+    def paint_session(self):
+        total=0 if self.session_start is None else (self.session_end if self.session_end is not None else time.monotonic())-self.session_start
+        value=self.format_time(total)
+        self.total_clock.set(value)
+        self.bubble_clock.set("Total "+value)
     def paint(self):
+        self.paint_session()
         s=max(0,int(self.left+0.999))
         self.clock.set(f"{s//60:02d}:{s%60:02d}")
         self.score.set(f"{self.good} buenas · {self.bad} malas · {self.good+self.bad} total")
@@ -126,6 +154,7 @@ class Timer:
         self.stop();self.left=self.duration;self.active=False;self.warned=set();self.paint()
     def begin(self):
         if self.ended or self.running:return
+        if self.session_start is None:self.session_start=time.monotonic()
         self.segment=time.monotonic();self.deadline=self.segment+self.left;self.active=self.running=True;self.paint()
     def toggle(self):
         if self.running:
@@ -151,7 +180,7 @@ class Timer:
                 self.warned.add(n);self.beep();self.status.set(f"Quedan {n} segundos")
         self.paint();return False
     def tick(self):
-        self.refresh();self.root.after(80,self.tick)
+        self.refresh();self.paint_session();self.root.after(80,self.tick)
     def record(self,ok):
         if not self.active or self.ended:return
         if self.refresh():return
@@ -161,12 +190,30 @@ class Timer:
         self.status.set("Ejercicio resuelto" if ok else "Ejercicio no resuelto")
         self.reset();self.begin()
     def finish(self):
-        if self.refresh():pass
-        self.stop();self.active=False;self.ended=True;self.paint()
-        seconds=int(self.elapsed)
-        messagebox.showinfo("Entrenamiento finalizado",f"Buenas: {self.good}\nMalas: {self.bad}\nTotal: {self.good+self.bad}\nTiempos agotados: {self.expired}\nTiempo: {seconds//60:02d}:{seconds%60:02d}")
-        self.good=self.bad=self.expired=0;self.elapsed=0;self.ended=False
-        self.status.set("Nuevo entrenamiento");self.reset()
+        if self.ended:return
+        self.refresh()
+        self.stop()
+        self.session_end=time.monotonic()
+        self.active=False
+        if self.mode=="float":self.set_mode("normal")
+        self.ended=True
+        self.paint()
+        total=self.good+self.bad
+        accuracy=round(100*self.good/total) if total else 0
+        self.summary_score.set(f"Buenas: {self.good}   |   Malas: {self.bad}")
+        self.summary_details.set(f"Ejercicios realizados: {total}\nEfectividad: {accuracy}%\nTiempos agotados: {self.expired}\nTiempo activo: {self.format_time(self.elapsed)}")
+        self.panel.pack_forget()
+        self.bubble.pack_forget()
+        self.summary.pack(fill="both",expand=True,padx=18,pady=15)
+    def new_session(self):
+        self.good=self.bad=self.expired=0
+        self.elapsed=0
+        self.session_start=self.session_end=None
+        self.ended=False
+        self.summary.pack_forget()
+        self.set_mode("normal")
+        self.status.set("Nuevo entrenamiento")
+        self.reset()
     def close(self):
         self.stop();self.root.destroy()
 
