@@ -1,12 +1,13 @@
 name: Compilar Android
 on:
   push:
+    branches: [develop, testing]
     paths:
       - 'android/**'
       - '.github/workflows/android.yml'
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -31,15 +32,6 @@ jobs:
       - name: Compilar APK de pruebas
         working-directory: android
         run: gradle :app:assembleDebug --no-daemon
-      - name: Publicar APK público de prueba
-        if: github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          TAG="android-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          cp android/app/build/outputs/apk/debug/app-debug.apk Entrenamiento-Tactico-Android.apk
-          sha256sum Entrenamiento-Tactico-Android.apk > Entrenamiento-Tactico-Android.sha256
-          gh release create "$TAG" Entrenamiento-Tactico-Android.apk Entrenamiento-Tactico-Android.sha256 --target "$GITHUB_SHA" --title "Entrenamiento Táctico Android · prueba" --notes "APK de prueba firmado con clave de depuración. No es una versión de Play Store; conservar las protecciones de Android. Verificar el hash y probar en el dispositivo. Una actualización puede requerir reinstalación por diferencias de firma." --prerelease
       - uses: actions/upload-artifact@v4
         with:
           name: Entrenamiento-Tactico-Android
