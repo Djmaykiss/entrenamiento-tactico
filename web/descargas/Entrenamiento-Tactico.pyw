@@ -17,8 +17,8 @@ class Timer:
         self.root=tk.Tk()
         self.root.title("Entrenamiento Táctico")
         self.root.configure(bg=BG)
-        self.root.geometry("540x790")
-        self.root.minsize(350,720)
+        self.root.geometry(f"{min(540,self.root.winfo_screenwidth()-32)}x{min(790,self.root.winfo_screenheight()-100)}")
+        self.root.minsize(350, min(720,self.root.winfo_screenheight()-100))
         self.root.protocol("WM_DELETE_WINDOW",self.close)
         self.duration=300
         self.left=300
@@ -63,14 +63,14 @@ class Timer:
     def credits(self,parent,compact=False):
         frame=tk.Frame(parent,bg=BG)
         frame.pack(side="bottom",pady=4)
-        for title,url in [("Maycol Pérez" if compact else "Programador: Maycol Pérez","https://djmaykiss.github.io/Minuevocurriculum/"),("Markingwebs" if compact else "© 2026 Todos los derechos reservados · Markingwebs","https://markingwebs.com/")]:
+        for title,url in [("Michael Pérez" if compact else "Programador: Michael Pérez","https://djmaykiss.github.io/Minuevocurriculum/"),("Markingwebs" if compact else "© 2026 Todos los derechos reservados · Markingwebs","https://markingwebs.com/")]:
             link=tk.Label(frame,text=title,fg="#94A3B8",bg=BG,font=("Segoe UI",9 if compact else 10,"underline"),cursor="hand2")
             link.pack()
             link.bind("<Button-1>",lambda e,u=url:webbrowser.open(u))
     def credits(self,parent,bottom=True):
         frame=tk.Frame(parent,bg=BG)
         frame.pack(side="bottom" if bottom else "top",pady=4)
-        for title,url in [("Programador: Maycol Pérez","https://djmaykiss.github.io/Minuevocurriculum/"),("© 2026 Todos los derechos reservados · Markingwebs","https://markingwebs.com/")]:
+        for title,url in [("Programador: Michael Pérez","https://djmaykiss.github.io/Minuevocurriculum/"),("© 2026 Todos los derechos reservados · Markingwebs","https://markingwebs.com/")]:
             link=tk.Label(frame,text=title,bg=BG,fg="#94A3B8",font=("Segoe UI",9,"underline"),cursor="hand2")
             link.pack()
             link.bind("<Button-1>",lambda e,u=url:webbrowser.open(u))
@@ -154,7 +154,7 @@ class Timer:
             self.root.geometry("280x265+100+100")
             self.bubble.pack(fill="both",expand=True)
         else:
-            self.root.minsize(350,720)
+            self.root.minsize(350, min(720,self.root.winfo_screenheight()-100))
             self.root.geometry(getattr(self,"normal_geometry","540x790"))
             self.panel.pack(fill="both",expand=True,padx=18,pady=15)
             if mode=="full":self.root.attributes("-fullscreen",True)
