@@ -1,0 +1,174 @@
+import tkinter as tk
+from tkinter import messagebox
+import time
+import winsound
+import threading
+
+BG="#15191f"
+FG="#f5f5f5"
+GREEN="#65d69b"
+RED="#fb8383"
+
+class Timer:
+    def __init__(self):
+        self.root=tk.Tk()
+        self.root.title("Entrenamiento Táctico")
+        self.root.configure(bg=BG)
+        self.root.geometry("490x570")
+        self.root.minsize(350,450)
+        self.root.protocol("WM_DELETE_WINDOW",self.close)
+        self.duration=300
+        self.left=300
+        self.deadline=0
+        self.running=False
+        self.active=False
+        self.ended=False
+        self.good=self.bad=self.expired=0
+        self.elapsed=0
+        self.segment=0
+        self.warned=set()
+        self.mode="normal"
+        self.sound=tk.BooleanVar(value=True)
+        self.clock=tk.StringVar(value="05:00")
+        self.score=tk.StringVar()
+        self.exercise=tk.StringVar()
+        self.status=tk.StringVar(value="Listo para comenzar")
+        self.start_label=tk.StringVar(value="Iniciar")
+        self.minutes=tk.StringVar(value="5")
+        self.seconds=tk.StringVar(value="0")
+        self.color=GREEN
+        self.build()
+        self.paint()
+        self.root.after(80,self.tick)
+    def button(self,parent,label,fn,color="#303740",var=None):
+        return tk.Button(parent,text=label,textvariable=var,command=fn,bg=color,fg=FG,activebackground="#475569",activeforeground=FG,relief="flat",padx=10,pady=8,font=("Segoe UI",11),cursor="hand2")
+    def label(self,parent,text="",var=None,size=12,color=FG):
+        return tk.Label(parent,text=text,textvariable=var,bg=BG,fg=color,font=("Segoe UI",size))
+    def build(self):
+        self.panel=tk.Frame(self.root,bg=BG)
+        self.panel.pack(fill="both",expand=True,padx=18,pady=15)
+        self.label(self.panel,"♞ Entrenamiento Táctico",size=22).pack(pady=8)
+        modes=tk.Frame(self.panel,bg=BG);modes.pack(pady=5)
+        for label,mode in [("Normal","normal"),("Pantalla completa","full"),("Burbuja","float")]:
+            self.button(modes,label,lambda m=mode:self.set_mode(m)).pack(side="left",padx=3)
+        self.label(self.panel,var=self.exercise).pack(pady=8)
+        self.big=self.label(self.panel,var=self.clock,size=64,color=GREEN);self.big.pack(pady=5)
+        settings=tk.Frame(self.panel,bg=BG);settings.pack(pady=8)
+        self.label(settings,"Min").pack(side="left")
+        tk.Entry(settings,textvariable=self.minutes,width=4,font=("Segoe UI",14)).pack(side="left",padx=5)
+        self.label(settings,"Seg").pack(side="left")
+        tk.Entry(settings,textvariable=self.seconds,width=4,font=("Segoe UI",14)).pack(side="left",padx=5)
+        self.button(settings,"OK",self.configure).pack(side="left",padx=5)
+        controls=tk.Frame(self.panel,bg=BG);controls.pack(pady=7)
+        self.button(controls,"",self.toggle,var=self.start_label).pack(side="left",padx=4)
+        self.button(controls,"Reiniciar reloj",self.reset).pack(side="left",padx=4)
+        results=tk.Frame(self.panel,bg=BG);results.pack(pady=7)
+        self.ok=self.button(results,"✓ Resuelto",lambda:self.record(True),"#206b45");self.ok.pack(side="left",padx=4)
+        self.fail=self.button(results,"✗ No resuelto",lambda:self.record(False),"#852f36");self.fail.pack(side="left",padx=4)
+        self.label(self.panel,var=self.score,size=16).pack(pady=6)
+        self.label(self.panel,var=self.status,color="#aab4c0").pack(pady=5)
+        tk.Checkbutton(self.panel,text="Avisos sonoros: 60, 30 y 10 segundos",variable=self.sound,bg=BG,fg=FG,selectcolor=BG,activebackground=BG,activeforeground=FG).pack()
+        self.finish_btn=self.button(self.panel,"Terminar entrenamiento",self.finish);self.finish_btn.pack(fill="x",pady=12)
+        self.bubble=tk.Frame(self.root,bg=BG,highlightbackground=GREEN,highlightthickness=2)
+        drag=self.label(self.bubble,"⠿ Arrastrar · Entrenamiento",size=10,color="#aab4c0");drag.pack(fill="x")
+        drag.bind("<ButtonPress-1>",self.drag_start);drag.bind("<B1-Motion>",self.drag_move)
+        self.small=self.label(self.bubble,var=self.clock,size=34,color=GREEN);self.small.pack(fill="both",expand=True)
+        self.small.bind("<ButtonPress-1>",self.drag_start);self.small.bind("<B1-Motion>",self.drag_move)
+        bar=tk.Frame(self.bubble,bg=BG);bar.pack(pady=3)
+        self.bok=self.button(bar,"✓",lambda:self.record(True),"#206b45");self.bok.pack(side="left",padx=2)
+        self.button(bar,"▶/Ⅱ",self.toggle).pack(side="left",padx=2)
+        self.bfail=self.button(bar,"✗",lambda:self.record(False),"#852f36");self.bfail.pack(side="left",padx=2)
+        self.button(bar,"↗",lambda:self.set_mode("normal")).pack(side="left",padx=2)
+        self.root.bind("<Escape>",lambda e:self.set_mode("normal"))
+    def set_mode(self,mode):
+        if self.ended:return
+        if self.mode=="normal":self.normal_geometry=self.root.geometry()
+        self.root.attributes("-fullscreen",False)
+        self.root.attributes("-topmost",False)
+        self.root.overrideredirect(False)
+        self.mode=mode
+        self.panel.pack_forget();self.bubble.pack_forget()
+        if mode=="float":
+            self.root.minsize(200,110)
+            self.root.overrideredirect(True)
+            self.root.attributes("-topmost",True)
+            self.root.geometry("260x145+100+100")
+            self.bubble.pack(fill="both",expand=True)
+        else:
+            self.root.minsize(350,450)
+            self.root.geometry(getattr(self,"normal_geometry","490x570"))
+            self.panel.pack(fill="both",expand=True,padx=18,pady=15)
+            if mode=="full":self.root.attributes("-fullscreen",True)
+    def drag_start(self,e):
+        self.dx=e.x_root-self.root.winfo_x();self.dy=e.y_root-self.root.winfo_y()
+    def drag_move(self,e):
+        self.root.geometry("+%d+%d"%(e.x_root-self.dx,e.y_root-self.dy))
+    def beep(self,alarm=False):
+        if not self.sound.get():return
+        def play():
+            try:
+                for f,d in ([(950,220),(650,220)]*3 if alarm else [(880,170)]):winsound.Beep(f,d)
+            except RuntimeError:pass
+        threading.Thread(target=play,daemon=True).start()
+    def paint(self):
+        s=max(0,int(self.left+0.999))
+        self.clock.set(f"{s//60:02d}:{s%60:02d}")
+        self.score.set(f"{self.good} buenas · {self.bad} malas · {self.good+self.bad} total")
+        self.exercise.set(f"Ejercicio #{self.good+self.bad+1}")
+        self.start_label.set("Pausar" if self.running else "Continuar" if self.active else "Iniciar")
+        color=RED if s<=10 else "#fbbf24" if s<=60 else GREEN
+        self.big.configure(fg=color);self.small.configure(fg=color)
+        for b in [self.ok,self.fail,self.bok,self.bfail]:b.configure(state="normal" if self.active and not self.ended else "disabled")
+    def stop(self):
+        if self.running:self.elapsed+=max(0,min(time.monotonic(),self.deadline)-self.segment)
+        self.running=False
+    def reset(self):
+        self.stop();self.left=self.duration;self.active=False;self.warned=set();self.paint()
+    def begin(self):
+        if self.ended or self.running:return
+        self.segment=time.monotonic();self.deadline=self.segment+self.left;self.active=self.running=True;self.paint()
+    def toggle(self):
+        if self.running:
+            if self.refresh():return
+            self.stop();self.paint()
+        else:self.begin()
+    def configure(self):
+        try:
+            m=int(self.minutes.get());s=int(self.seconds.get())
+            if not 0<=m<=180 or not 0<=s<=59 or m*60+s<=0:raise ValueError()
+        except ValueError:
+            messagebox.showerror("Tiempo","Introduce un tiempo válido.");return
+        self.duration=m*60+s;self.reset()
+    def refresh(self):
+        if not self.running:return False
+        old=self.left;self.left=max(0,self.deadline-time.monotonic())
+        if self.left<=0:
+            self.stop();self.bad+=1;self.expired+=1;self.beep(True)
+            self.status.set("Tiempo agotado: no resuelto")
+            self.reset();self.begin();return True
+        for n in (60,30,10):
+            if old>n>=self.left and n not in self.warned:
+                self.warned.add(n);self.beep();self.status.set(f"Quedan {n} segundos")
+        self.paint();return False
+    def tick(self):
+        self.refresh();self.root.after(80,self.tick)
+    def record(self,ok):
+        if not self.active or self.ended:return
+        if self.refresh():return
+        self.stop()
+        if ok:self.good+=1
+        else:self.bad+=1
+        self.status.set("Ejercicio resuelto" if ok else "Ejercicio no resuelto")
+        self.reset();self.begin()
+    def finish(self):
+        if self.refresh():pass
+        self.stop();self.active=False;self.ended=True;self.paint()
+        seconds=int(self.elapsed)
+        messagebox.showinfo("Entrenamiento finalizado",f"Buenas: {self.good}\nMalas: {self.bad}\nTotal: {self.good+self.bad}\nTiempos agotados: {self.expired}\nTiempo: {seconds//60:02d}:{seconds%60:02d}")
+        self.good=self.bad=self.expired=0;self.elapsed=0;self.ended=False
+        self.status.set("Nuevo entrenamiento");self.reset()
+    def close(self):
+        self.stop();self.root.destroy()
+
+if __name__=="__main__":
+    Timer().root.mainloop()
