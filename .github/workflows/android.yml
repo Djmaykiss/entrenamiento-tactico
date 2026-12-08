@@ -1,7 +1,7 @@
 name: Compilar Android
 on:
   push:
-    branches: [develop, testing]
+    branches: [testing]
     paths:
       - 'android/**'
       - '.github/workflows/android.yml'
