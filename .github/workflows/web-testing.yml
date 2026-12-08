@@ -20,6 +20,24 @@ jobs:
           pathlib.Path('/tmp/tactico.js').write_text('\n'.join(scripts))
           PY
           node --check /tmp/tactico.js
+      - name: Pruebas de precisión del reloj
+        run: |
+          node - <<'JS'
+          const fs = require('fs'), assert = require('node:assert/strict');
+          const source = fs.readFileSync('/tmp/tactico.js','utf8');
+          const fn = source.match(/function consumeClock\(left,delay,dt\)\{[^\n]+\}/);
+          assert.ok(fn, 'Falta el cálculo del reloj');
+          const consume = new Function(fn[0]+';return consumeClock;')();
+          assert.deepEqual(consume(300000,0,1000),{left:299000,delay:0});
+          assert.deepEqual(consume(300000,3000,1000),{left:300000,delay:2000});
+          assert.deepEqual(consume(300000,2000,3500),{left:298500,delay:0});
+          assert.deepEqual(consume(500,0,2000),{left:0,delay:0});
+          let state={left:300000,delay:3000};
+          for(let i=0;i<1200;i++)state=consume(state.left,state.delay,50);
+          assert.deepEqual(state,{left:243000,delay:0});
+          assert.deepEqual(consume(300000,3000,60000),state);
+          console.log('6 comprobaciones correctas: descuento, retardo, cero y retraso de callbacks.');
+          JS
       - name: Preparar instrucciones
         run: |
           mkdir -p prueba
