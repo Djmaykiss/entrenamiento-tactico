@@ -4,6 +4,7 @@ on:
     branches: [testing]
     paths:
       - 'windows/**'
+      - 'web/**'
       - '.github/workflows/windows.yml'
   workflow_dispatch:
 permissions:
@@ -24,6 +25,8 @@ jobs:
         run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Entrenamiento-Tactico windows/chess_timer.py
       - name: Compilar edición Streaming independiente
         run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Entrenamiento-Tactico-Streaming windows/Entrenamiento-Tactico-Streaming.pyw
+      - name: Compilar interfaz compartida de pruebas
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Entrenamiento-Tactico-Pruebas --add-data "web;web" windows/shared_testing.py
       - name: Instalar Inno Setup
         run: choco install innosetup --yes --no-progress
       - name: Crear instalador
@@ -37,6 +40,7 @@ jobs:
         with:
           name: Entrenamiento-Tactico-Windows
           path: |
+            dist/Entrenamiento-Tactico-Pruebas.exe
             dist/Entrenamiento-Tactico-Streaming.exe
             dist/Entrenamiento-Tactico.exe
             dist/Entrenamiento-Tactico-Setup.exe
