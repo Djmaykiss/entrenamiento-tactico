@@ -1,2 +1,3 @@
 [build]
   publish = "web"
+  ignore = "if [ \"$CONTEXT\" = production ] && [ \"$BRANCH\" = main ]; then exit 1; else exit 0; fi"
