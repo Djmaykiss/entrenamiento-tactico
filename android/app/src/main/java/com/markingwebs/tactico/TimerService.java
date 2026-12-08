@@ -1,0 +1,31 @@
+package com.markingwebs.tactico;
+import android.app.*;
+import android.content.*;
+import android.os.*;
+import android.provider.Settings;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.view.*;
+import android.widget.*;
+public class TimerService extends Service {
+ final Session s=Session.S;
+ final Handler h=new Handler(Looper.getMainLooper());
+ WindowManager wm; LinearLayout bubble; WindowManager.LayoutParams lp; TextView clock,total; Button pause,ok,bad;
+ final Runnable loop=new Runnable(){public void run(){s.tick();if(s.ended){stopSelf();return;}paint();h.postDelayed(this,100);}};
+ @Override public void onCreate(){super.onCreate();wm=getSystemService(WindowManager.class);NotificationManager nm=getSystemService(NotificationManager.class);nm.createNotificationChannel(new NotificationChannel("timer","Entrenamiento Táctico",NotificationManager.IMPORTANCE_LOW));h.post(loop);}
+ @Override public int onStartCommand(Intent i,int flags,int id){Notification n=new Notification.Builder(this,"timer").setSmallIcon(com.markingwebs.tactico.R.drawable.ic_timer).setContentTitle("Entrenamiento Táctico").setContentText("Reloj de entrenamiento activo").setOngoing(true).setContentIntent(PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT)).build();startForeground(1,n);if(i!=null&&"FLOAT".equals(i.getAction())&&Settings.canDrawOverlays(this))show();else hide();return START_NOT_STICKY;}
+ int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+ TextView label(String t,int size,int color){TextView v=new TextView(this);v.setText(t);v.setTextSize(size);v.setTextColor(color);v.setGravity(Gravity.CENTER);bubble.addView(v);return v;}
+ Button button(LinearLayout row,String text,Runnable r,int color){Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setTextColor(Color.WHITE);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(color));b.setPadding(0,0,0,0);b.setMinWidth(0);b.setOnClickListener(v->r.run());row.addView(b,new LinearLayout.LayoutParams(0,dp(42),1));return b;}
+ void show(){if(bubble!=null)return;bubble=new LinearLayout(this);bubble.setOrientation(LinearLayout.VERTICAL);bubble.setBackgroundColor(0xff15191f);bubble.setPadding(dp(6),dp(6),dp(6),dp(6));
+ TextView drag=label("⠿ Arrastrar · Táctico",12,0xffaab4c0);clock=label(s.countdown(),32,0xff65d69b);total=label("Total "+s.total(),12,0xffaab4c0);
+ LinearLayout row=new LinearLayout(this);bubble.addView(row);ok=button(row,"✓",()->s.record(true),0xff206b45);pause=button(row,"▶",()->s.toggle(),0xff303740);bad=button(row,"✗",()->s.record(false),0xff852f36);button(row,"↗",()->open(false),0xff303740);LinearLayout end=new LinearLayout(this);bubble.addView(end);button(end,"Terminar",()->open(true),0xff344157);label("Maycol Pérez",10,0xffaab4c0);
+ lp=new WindowManager.LayoutParams(dp(245),-2,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);lp.gravity=Gravity.TOP|Gravity.START;lp.x=dp(20);lp.y=dp(100);
+ View.OnTouchListener mover=new View.OnTouchListener(){int x,y;float rx,ry;public boolean onTouch(View v,android.view.MotionEvent e){if(e.getAction()==MotionEvent.ACTION_DOWN){x=lp.x;y=lp.y;rx=e.getRawX();ry=e.getRawY();return true;}if(e.getAction()==MotionEvent.ACTION_MOVE){lp.x=Math.max(0,x+(int)(e.getRawX()-rx));lp.y=Math.max(0,y+(int)(e.getRawY()-ry));wm.updateViewLayout(bubble,lp);return true;}return true;}};drag.setOnTouchListener(mover);clock.setOnTouchListener(mover);
+ try{wm.addView(bubble,lp);}catch(Exception e){bubble=null;}paint();}
+ void paint(){if(bubble==null)return;clock.setText(s.countdown());clock.setTextColor(s.left<=10000?0xfffb8383:s.left<=60000?0xfffbbf24:0xff65d69b);total.setText("Total "+s.total());pause.setText(s.running?"Ⅱ":"▶");ok.setEnabled(s.active);bad.setEnabled(s.active);}
+ void open(boolean end){if(end)s.end();Intent i=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP);startActivity(i);hide();if(end)stopSelf();}
+ void hide(){if(bubble!=null){try{wm.removeView(bubble);}catch(Exception ignored){}bubble=null;}}
+ @Override public void onDestroy(){h.removeCallbacks(loop);hide();super.onDestroy();}
+ @Override public IBinder onBind(Intent i){return null;}
+}
