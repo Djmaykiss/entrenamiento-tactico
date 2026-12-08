@@ -30,7 +30,8 @@ class Timer:
         self.segment=0
         self.warned=set()
         self.mode="normal"
-        self.bubble_level=1
+        self.bubble_width=290
+        self.bubble_height=300
         self.sound=tk.BooleanVar(value=True)
         self.clock=tk.StringVar(value="05:00")
         self.score=tk.StringVar()
@@ -134,12 +135,8 @@ class Timer:
         self.label(body,var=self.status,size=10,color="#94A3B8").pack(pady=2)
         tk.Checkbutton(body,text="Avisos sonoros: 60, 30 y 10 segundos",variable=self.sound,bg=BG,fg=FG,selectcolor=BG,activebackground=BG,activeforeground=FG,font=("Segoe UI",9)).pack(pady=2)
         self.bubble=tk.Frame(self.root,bg=BG,highlightbackground=GREEN,highlightthickness=2)
-        drag=self.label(self.bubble,"⠿ Arrastrar · Entrenamiento",size=10,color="#94A3B8");drag.pack(fill="x")
+        drag=self.label(self.bubble,"⠿ Arrastrar · Ajustar en esquina",size=10,color="#94A3B8");drag.pack(fill="x")
         drag.bind("<ButtonPress-1>",self.drag_start);drag.bind("<B1-Motion>",self.drag_move)
-        sizes=tk.Frame(self.bubble,bg=BG);sizes.pack(fill="x",pady=2)
-        self.shrink_btn=self.button(sizes,"−",lambda:self.resize_bubble(-1));self.shrink_btn.pack(side="left",padx=5)
-        self.size_label=self.label(sizes,"Normal",size=10,color="#94A3B8");self.size_label.pack(side="left",expand=True)
-        self.grow_btn=self.button(sizes,"+",lambda:self.resize_bubble(1));self.grow_btn.pack(side="right",padx=5)
         self.small=self.label(self.bubble,var=self.clock,size=34,color=GREEN);self.small.pack(fill="both",expand=True)
         self.small.bind("<ButtonPress-1>",self.drag_start);self.small.bind("<B1-Motion>",self.drag_move)
         self.label(self.bubble,var=self.bubble_clock,size=11,color="#94A3B8").pack()
@@ -151,6 +148,11 @@ class Timer:
         self.button(bar,"↗",lambda:self.set_mode("normal")).pack(side="left",padx=2)
         self.button(self.bubble,"Terminar",self.finish).pack(pady=(0,2))
         self.credits(self.bubble,compact=True)
+        grip=tk.Label(self.bubble,text="◢",bg=BG,fg=GREEN,cursor="size_nw_se",font=("Segoe UI",13))
+        grip.place(relx=1,rely=1,anchor="se")
+        grip.bind("<ButtonPress-1>",self.resize_start)
+        grip.bind("<B1-Motion>",self.resize_drag)
+        self.bubble.bind("<Configure>",self.scale_bubble)
         self.summary=tk.Frame(self.root,bg=BG)
         self.label(self.summary,"♞ Entrenamiento finalizado",size=22).pack(pady=24)
         self.label(self.summary,"TIEMPO TOTAL DE ENTRENAMIENTO",size=11,color="#94A3B8").pack()
@@ -171,30 +173,27 @@ class Timer:
         self.mode=mode
         self.panel.pack_forget();self.bubble.pack_forget()
         if mode=="float":
-            self.root.minsize(200,110)
+            self.root.minsize(220,205)
             self.root.overrideredirect(True)
             self.root.attributes("-topmost",True)
             self.bubble.pack(fill="both",expand=True)
             self.root.geometry("+100+100")
-            self.resize_bubble(0)
+            self.root.geometry(f"{self.bubble_width}x{self.bubble_height}+100+100")
         else:
             self.root.minsize(390, min(460,self.root.winfo_screenheight()-100))
             self.root.geometry(getattr(self,"normal_geometry","560x660"))
             self.panel.pack(fill="both",expand=True,padx=18,pady=10)
             if mode=="full":self.root.attributes("-fullscreen",True)
-    def resize_bubble(self,delta):
-        self.bubble_level=max(0,min(3,self.bubble_level+delta))
-        w,h,f,name=[(250,300,30,"Pequeña"),(290,340,38,"Normal"),(370,400,52,"Grande"),(460,470,68,"Muy grande")][self.bubble_level]
-        self.small.configure(font=("Segoe UI",f,"bold"))
-        self.size_label.configure(text=name)
-        self.shrink_btn.configure(state="disabled" if self.bubble_level==0 else "normal")
-        self.grow_btn.configure(state="disabled" if self.bubble_level==3 else "normal")
-        self.root.update_idletasks()
-        w=min(w,self.root.winfo_screenwidth())
-        h=min(h,self.root.winfo_screenheight()-50)
-        x=max(0,min(self.root.winfo_x(),self.root.winfo_screenwidth()-w))
-        y=max(0,min(self.root.winfo_y(),self.root.winfo_screenheight()-h))
-        self.root.geometry(f"{w}x{h}+{x}+{y}")
+    def resize_start(self,e):
+        self.resize_origin=(e.x_root,e.y_root,self.root.winfo_width(),self.root.winfo_height())
+    def resize_drag(self,e):
+        x,y,w,h=self.resize_origin
+        self.bubble_width=max(220,min(self.root.winfo_screenwidth()-self.root.winfo_x(),w+e.x_root-x))
+        self.bubble_height=max(205,min(self.root.winfo_screenheight()-self.root.winfo_y()-8,h+e.y_root-y))
+        self.root.geometry(f"{self.bubble_width}x{self.bubble_height}")
+    def scale_bubble(self,e):
+        if self.mode!="float":return
+        self.small.configure(font=("Segoe UI",max(20,min(85,int(min(e.width*.16,(e.height-145)*.65)))),"bold"))
     def drag_start(self,e):
         self.dx=e.x_root-self.root.winfo_x();self.dy=e.y_root-self.root.winfo_y()
     def drag_move(self,e):
