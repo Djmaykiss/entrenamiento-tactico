@@ -30,6 +30,8 @@ class Timer:
         self.segment=0
         self.warned=set()
         self.mode="normal"
+        self.stream_window=None
+        self.stream_clock=None
         self.bubble_width=290
         self.bubble_height=300
         self.sound=tk.BooleanVar(value=True)
@@ -109,6 +111,7 @@ class Timer:
         modes=tk.Frame(body,bg=BG);modes.pack(fill="x",pady=5)
         for label,mode in [("Normal","normal"),("Pantalla completa","full"),("Burbuja","float")]:
             self.button(modes,label,lambda m=mode:self.set_mode(m)).pack(side="left",fill="x",expand=True,padx=2)
+        self.button(body,"Modo Streaming · OBS / TikTok",self.open_stream,"#263246").pack(fill="x",pady=(0,4))
         session=tk.Frame(body,bg="#121A2B",highlightbackground="#263246",highlightthickness=1)
         session.pack(fill="x",pady=3)
         tk.Label(session,text="TIEMPO TOTAL DE ENTRENAMIENTO",font=("Segoe UI",9),bg="#121A2B",fg="#94A3B8").pack(pady=(3,0))
@@ -146,6 +149,7 @@ class Timer:
         self.button(bar,"▶/Ⅱ",self.toggle).pack(side="left",padx=2)
         self.bfail=self.button(bar,"✗",lambda:self.record(False),"#642d3b");self.bfail.pack(side="left",padx=2)
         self.button(bar,"↗",lambda:self.set_mode("normal")).pack(side="left",padx=2)
+        self.button(self.bubble,"Streaming",self.open_stream).pack(pady=(0,2))
         self.button(self.bubble,"Terminar",self.finish).pack(pady=(0,2))
         self.credits(self.bubble,compact=True)
         grip=tk.Label(self.bubble,text="◢",bg=BG,fg=GREEN,cursor="size_nw_se",font=("Segoe UI",13))
@@ -164,6 +168,33 @@ class Timer:
         self.credits(self.summary)
         self.root.bind("<Escape>",lambda e:self.set_mode("normal"))
         self.root.bind("<Control-Return>",lambda e:self.finish())
+    def open_stream(self):
+        if self.stream_window is not None and self.stream_window.winfo_exists():
+            self.stream_window.deiconify()
+            self.stream_window.lift()
+            return
+        win=tk.Toplevel(self.root)
+        self.stream_window=win
+        win.title("Entrenamiento Táctico - Reloj Streaming")
+        win.configure(bg=BG)
+        win.geometry("360x170")
+        win.minsize(180,90)
+        win.resizable(True,True)
+        win.protocol("WM_DELETE_WINDOW",self.close_stream)
+        self.stream_clock=tk.Label(win,textvariable=self.clock,bg=BG,fg=GREEN,font=("Segoe UI",54,"bold"))
+        self.stream_clock.pack(fill="both",expand=True)
+        tk.Label(win,textvariable=self.exercise,bg=BG,fg="#94A3B8",font=("Segoe UI",10)).pack()
+        ttk.Progressbar(win,variable=self.progress,maximum=100,style="Timer.Horizontal.TProgressbar").pack(fill="x",padx=8,pady=5)
+        def resize(e):
+            if e.widget==win:
+                self.stream_clock.configure(font=("Segoe UI",max(18,min(150,int(min(e.width*.15,(e.height-40)*.55)))),"bold"))
+        win.bind("<Configure>",resize)
+        self.paint()
+    def close_stream(self):
+        if self.stream_window is not None:
+            self.stream_window.destroy()
+        self.stream_window=None
+        self.stream_clock=None
     def set_mode(self,mode):
         if self.ended:return
         if self.mode=="normal":self.normal_geometry=self.root.geometry()
@@ -173,7 +204,7 @@ class Timer:
         self.mode=mode
         self.panel.pack_forget();self.bubble.pack_forget()
         if mode=="float":
-            self.root.minsize(220,205)
+            self.root.minsize(220,235)
             self.root.overrideredirect(True)
             self.root.attributes("-topmost",True)
             self.bubble.pack(fill="both",expand=True)
@@ -189,11 +220,11 @@ class Timer:
     def resize_drag(self,e):
         x,y,w,h=self.resize_origin
         self.bubble_width=max(220,min(self.root.winfo_screenwidth()-self.root.winfo_x(),w+e.x_root-x))
-        self.bubble_height=max(205,min(self.root.winfo_screenheight()-self.root.winfo_y()-8,h+e.y_root-y))
+        self.bubble_height=max(235,min(self.root.winfo_screenheight()-self.root.winfo_y()-8,h+e.y_root-y))
         self.root.geometry(f"{self.bubble_width}x{self.bubble_height}")
     def scale_bubble(self,e):
         if self.mode!="float":return
-        self.small.configure(font=("Segoe UI",max(20,min(85,int(min(e.width*.16,(e.height-145)*.65)))),"bold"))
+        self.small.configure(font=("Segoe UI",max(20,min(85,int(min(e.width*.16,(e.height-175)*.65)))),"bold"))
     def drag_start(self,e):
         self.dx=e.x_root-self.root.winfo_x();self.dy=e.y_root-self.root.winfo_y()
     def drag_move(self,e):
@@ -225,6 +256,7 @@ class Timer:
         self.start_label.set("Pausar" if self.running else "Continuar" if self.active else "Iniciar")
         color=RED if s<=10 else "#fbbf24" if s<=60 else GREEN
         self.big.configure(fg=color);self.small.configure(fg=color)
+        if self.stream_clock is not None:self.stream_clock.configure(fg=color)
         ttk.Style(self.root).configure("Timer.Horizontal.TProgressbar",background=color,lightcolor=color,darkcolor=color)
         for b in [self.ok,self.fail,self.bok,self.bfail]:b.configure(state="normal" if self.active and not self.ended else "disabled")
     def stop(self):
@@ -305,7 +337,7 @@ class Timer:
         self.status.set("Nuevo entrenamiento")
         self.reset()
     def close(self):
-        self.stop();self.root.destroy()
+        self.stop();self.close_stream();self.root.destroy()
 
 if __name__=="__main__":
     Timer().root.mainloop()
