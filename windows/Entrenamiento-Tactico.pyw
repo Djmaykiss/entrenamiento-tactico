@@ -31,6 +31,7 @@ class Timer:
         self.segment=0
         self.warned=set()
         self.mode="normal"
+        self.bubble_level=1
         self.sound=tk.BooleanVar(value=True)
         self.clock=tk.StringVar(value="05:00")
         self.score=tk.StringVar()
@@ -118,6 +119,10 @@ class Timer:
         self.bubble=tk.Frame(self.root,bg=BG,highlightbackground=GREEN,highlightthickness=2)
         drag=self.label(self.bubble,"⠿ Arrastrar · Entrenamiento",size=10,color="#94A3B8");drag.pack(fill="x")
         drag.bind("<ButtonPress-1>",self.drag_start);drag.bind("<B1-Motion>",self.drag_move)
+        sizes=tk.Frame(self.bubble,bg=BG);sizes.pack(fill="x",pady=2)
+        self.button(sizes,"−",lambda:self.resize_bubble(-1)).pack(side="left",padx=5)
+        self.size_label=self.label(sizes,"Normal",size=10,color="#94A3B8");self.size_label.pack(side="left",expand=True)
+        self.button(sizes,"+",lambda:self.resize_bubble(1)).pack(side="right",padx=5)
         self.small=self.label(self.bubble,var=self.clock,size=34,color=GREEN);self.small.pack(fill="both",expand=True)
         self.small.bind("<ButtonPress-1>",self.drag_start);self.small.bind("<B1-Motion>",self.drag_move)
         self.label(self.bubble,var=self.bubble_clock,size=11,color="#94A3B8").pack()
@@ -151,13 +156,25 @@ class Timer:
             self.root.minsize(200,110)
             self.root.overrideredirect(True)
             self.root.attributes("-topmost",True)
-            self.root.geometry("280x265+100+100")
             self.bubble.pack(fill="both",expand=True)
+            self.root.geometry("+100+100")
+            self.resize_bubble(0)
         else:
             self.root.minsize(350, min(720,self.root.winfo_screenheight()-100))
             self.root.geometry(getattr(self,"normal_geometry","540x790"))
             self.panel.pack(fill="both",expand=True,padx=18,pady=15)
             if mode=="full":self.root.attributes("-fullscreen",True)
+    def resize_bubble(self,delta):
+        self.bubble_level=max(0,min(3,self.bubble_level+delta))
+        w,h,f,name=[(250,300,30,"Pequeña"),(280,320,38,"Normal"),(350,365,52,"Grande"),(440,420,68,"Muy grande")][self.bubble_level]
+        self.small.configure(font=("Segoe UI",f,"bold"))
+        self.size_label.configure(text=name)
+        self.root.update_idletasks()
+        w=min(max(w,self.bubble.winfo_reqwidth()),self.root.winfo_screenwidth())
+        h=min(max(h,self.bubble.winfo_reqheight()),self.root.winfo_screenheight()-50)
+        x=max(0,min(self.root.winfo_x(),self.root.winfo_screenwidth()-w))
+        y=max(0,min(self.root.winfo_y(),self.root.winfo_screenheight()-h))
+        self.root.geometry(f"{w}x{h}+{x}+{y}")
     def drag_start(self,e):
         self.dx=e.x_root-self.root.winfo_x();self.dy=e.y_root-self.root.winfo_y()
     def drag_move(self,e):
