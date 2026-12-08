@@ -1,21 +1,22 @@
 import tkinter as tk
+from tkinter import ttk
 from tkinter import messagebox
 import time
 import winsound
 import threading
 
-BG="#15191f"
-FG="#f5f5f5"
-GREEN="#65d69b"
-RED="#fb8383"
+BG="#0B1020"
+FG="#F8FAFC"
+GREEN="#34D399"
+RED="#F87171"
 
 class Timer:
     def __init__(self):
         self.root=tk.Tk()
         self.root.title("Entrenamiento Táctico")
         self.root.configure(bg=BG)
-        self.root.geometry("510x740")
-        self.root.minsize(350,680)
+        self.root.geometry("540x790")
+        self.root.minsize(350,720)
         self.root.protocol("WM_DELETE_WINDOW",self.close)
         self.duration=300
         self.left=300
@@ -31,6 +32,10 @@ class Timer:
         self.sound=tk.BooleanVar(value=True)
         self.clock=tk.StringVar(value="05:00")
         self.score=tk.StringVar()
+        self.good_var=tk.StringVar(value="0")
+        self.bad_var=tk.StringVar(value="0")
+        self.all_var=tk.StringVar(value="0")
+        self.progress=tk.DoubleVar(value=100)
         self.session_start=None
         self.session_end=None
         self.total_clock=tk.StringVar(value="00:00:00")
@@ -46,60 +51,77 @@ class Timer:
         self.build()
         self.paint()
         self.root.after(80,self.tick)
-    def button(self,parent,label,fn,color="#303740",var=None):
-        return tk.Button(parent,text=label,textvariable=var,command=fn,bg=color,fg=FG,activebackground="#475569",activeforeground=FG,relief="flat",padx=10,pady=8,font=("Segoe UI",11),cursor="hand2")
+    def button(self,parent,label,fn,color="#121A2B",var=None):
+        b=tk.Button(parent,text=label,textvariable=var,command=fn,bg=color,fg=FG,activebackground="#263246",activeforeground=FG,relief="flat",padx=10,pady=8,font=("Segoe UI",11),cursor="hand2")
+        b.bind("<Enter>",lambda e:b.configure(bg="#263246") if str(b["state"])!="disabled" else None)
+        b.bind("<Leave>",lambda e:b.configure(bg=color))
+        return b
     def label(self,parent,text="",var=None,size=12,color=FG):
         return tk.Label(parent,text=text,textvariable=var,bg=BG,fg=color,font=("Segoe UI",size))
+    def cards(self,parent):
+        row=tk.Frame(parent,bg=BG)
+        row.pack(fill="x",pady=8)
+        for title,var,color in [("BUENAS",self.good_var,GREEN),("MALAS",self.bad_var,RED),("TOTAL",self.all_var,FG)]:
+            card=tk.Frame(row,bg="#121A2B",highlightbackground="#263246",highlightthickness=1)
+            card.pack(side="left",fill="both",expand=True,padx=4)
+            tk.Label(card,textvariable=var,bg="#121A2B",fg=color,font=("Segoe UI",23,"bold")).pack(pady=(5,0))
+            tk.Label(card,text=title,bg="#121A2B",fg="#94A3B8",font=("Segoe UI",9)).pack(pady=(0,6))
     def build(self):
+        style=ttk.Style(self.root)
+        style.theme_use("clam")
+        style.configure("Timer.Horizontal.TProgressbar",troughcolor="#263246",background=GREEN,bordercolor=BG,lightcolor=GREEN,darkcolor=GREEN,thickness=7)
         self.panel=tk.Frame(self.root,bg=BG)
         self.panel.pack(fill="both",expand=True,padx=18,pady=15)
-        self.label(self.panel,"♞ Entrenamiento Táctico",size=22).pack(pady=8)
+        self.label(self.panel,"♞ Entrenamiento Táctico",size=22).pack(pady=(6,0))
+        self.label(self.panel,"Cálculo · Táctica · Concentración",size=10,color="#94A3B8").pack(pady=(0,8))
         modes=tk.Frame(self.panel,bg=BG);modes.pack(pady=5)
         for label,mode in [("Normal","normal"),("Pantalla completa","full"),("Burbuja","float")]:
             self.button(modes,label,lambda m=mode:self.set_mode(m)).pack(side="left",padx=3)
-        self.label(self.panel,"TIEMPO TOTAL DE ENTRENAMIENTO",size=10,color="#aab4c0").pack(pady=(6,0))
+        self.label(self.panel,"TIEMPO TOTAL DE ENTRENAMIENTO",size=10,color="#94A3B8").pack(pady=(6,0))
         self.label(self.panel,var=self.total_clock,size=26).pack()
         self.label(self.panel,var=self.exercise).pack(pady=5)
         self.big=self.label(self.panel,var=self.clock,size=54,color=GREEN);self.big.pack(pady=2)
+        ttk.Progressbar(self.panel,variable=self.progress,maximum=100,style="Timer.Horizontal.TProgressbar").pack(fill="x",padx=16,pady=(0,8))
         settings=tk.Frame(self.panel,bg=BG);settings.pack(pady=8)
         self.label(settings,"Min").pack(side="left")
-        tk.Entry(settings,textvariable=self.minutes,width=4,font=("Segoe UI",14)).pack(side="left",padx=5)
+        tk.Entry(settings,textvariable=self.minutes,width=4,font=("Segoe UI",14),bg="#121A2B",fg=FG,insertbackground=FG,relief="flat").pack(side="left",padx=5)
         self.label(settings,"Seg").pack(side="left")
-        tk.Entry(settings,textvariable=self.seconds,width=4,font=("Segoe UI",14)).pack(side="left",padx=5)
-        self.button(settings,"OK",self.configure).pack(side="left",padx=5)
+        tk.Entry(settings,textvariable=self.seconds,width=4,font=("Segoe UI",14),bg="#121A2B",fg=FG,insertbackground=FG,relief="flat").pack(side="left",padx=5)
+        self.button(settings,"Aplicar tiempo",self.configure).pack(side="left",padx=5)
         controls=tk.Frame(self.panel,bg=BG);controls.pack(pady=7)
         self.button(controls,"",self.toggle,var=self.start_label).pack(side="left",padx=4)
         self.button(controls,"Reiniciar reloj",self.reset).pack(side="left",padx=4)
         results=tk.Frame(self.panel,bg=BG);results.pack(pady=7)
-        self.ok=self.button(results,"✓ Resuelto",lambda:self.record(True),"#206b45");self.ok.pack(side="left",padx=4)
-        self.fail=self.button(results,"✗ No resuelto",lambda:self.record(False),"#852f36");self.fail.pack(side="left",padx=4)
-        self.label(self.panel,var=self.score,size=16).pack(pady=6)
-        self.label(self.panel,var=self.status,color="#aab4c0").pack(pady=5)
+        self.ok=self.button(results,"✓ Resuelto",lambda:self.record(True),"#145344");self.ok.pack(side="left",padx=4)
+        self.fail=self.button(results,"✗ No resuelto",lambda:self.record(False),"#642d3b");self.fail.pack(side="left",padx=4)
+        self.cards(self.panel)
+        self.label(self.panel,var=self.status,color="#94A3B8").pack(pady=5)
         tk.Checkbutton(self.panel,text="Avisos sonoros: 60, 30 y 10 segundos",variable=self.sound,bg=BG,fg=FG,selectcolor=BG,activebackground=BG,activeforeground=FG).pack()
         self.finish_btn=self.button(self.panel,"Terminar entrenamiento",self.finish);self.finish_btn.pack(fill="x",pady=6)
-        self.label(self.panel,"Programador: Maycol Pérez",size=10,color="#aab4c0").pack(side="bottom",pady=4)
+        self.label(self.panel,"Programador: Maycol Pérez",size=10,color="#94A3B8").pack(side="bottom",pady=4)
         self.bubble=tk.Frame(self.root,bg=BG,highlightbackground=GREEN,highlightthickness=2)
-        drag=self.label(self.bubble,"⠿ Arrastrar · Entrenamiento",size=10,color="#aab4c0");drag.pack(fill="x")
+        drag=self.label(self.bubble,"⠿ Arrastrar · Entrenamiento",size=10,color="#94A3B8");drag.pack(fill="x")
         drag.bind("<ButtonPress-1>",self.drag_start);drag.bind("<B1-Motion>",self.drag_move)
         self.small=self.label(self.bubble,var=self.clock,size=34,color=GREEN);self.small.pack(fill="both",expand=True)
         self.small.bind("<ButtonPress-1>",self.drag_start);self.small.bind("<B1-Motion>",self.drag_move)
-        self.label(self.bubble,var=self.bubble_clock,size=11,color="#aab4c0").pack()
+        self.label(self.bubble,var=self.bubble_clock,size=11,color="#94A3B8").pack()
+        ttk.Progressbar(self.bubble,variable=self.progress,maximum=100,style="Timer.Horizontal.TProgressbar").pack(fill="x",padx=10,pady=4)
         bar=tk.Frame(self.bubble,bg=BG);bar.pack(pady=3)
-        self.bok=self.button(bar,"✓",lambda:self.record(True),"#206b45");self.bok.pack(side="left",padx=2)
+        self.bok=self.button(bar,"✓",lambda:self.record(True),"#145344");self.bok.pack(side="left",padx=2)
         self.button(bar,"▶/Ⅱ",self.toggle).pack(side="left",padx=2)
-        self.bfail=self.button(bar,"✗",lambda:self.record(False),"#852f36");self.bfail.pack(side="left",padx=2)
+        self.bfail=self.button(bar,"✗",lambda:self.record(False),"#642d3b");self.bfail.pack(side="left",padx=2)
         self.button(bar,"↗",lambda:self.set_mode("normal")).pack(side="left",padx=2)
         self.button(self.bubble,"Terminar",self.finish).pack(pady=(0,2))
-        self.label(self.bubble,"Maycol Pérez",size=9,color="#aab4c0").pack()
+        self.label(self.bubble,"Maycol Pérez",size=9,color="#94A3B8").pack()
         self.summary=tk.Frame(self.root,bg=BG)
         self.label(self.summary,"♞ Entrenamiento finalizado",size=22).pack(pady=24)
-        self.label(self.summary,"TIEMPO TOTAL DE ENTRENAMIENTO",size=11,color="#aab4c0").pack()
+        self.label(self.summary,"TIEMPO TOTAL DE ENTRENAMIENTO",size=11,color="#94A3B8").pack()
         self.label(self.summary,var=self.total_clock,size=46,color=GREEN).pack(pady=10)
-        self.label(self.summary,var=self.summary_score,size=20).pack(pady=16)
-        self.label(self.summary,var=self.summary_details,size=13,color="#aab4c0").pack(pady=12)
-        self.button(self.summary,"Nuevo entrenamiento",self.new_session,"#206b45").pack(pady=20)
+        self.cards(self.summary)
+        self.label(self.summary,var=self.summary_details,size=13,color="#94A3B8").pack(pady=12)
+        self.button(self.summary,"Nuevo entrenamiento",self.new_session,"#145344").pack(pady=20)
         self.button(self.summary,"Cerrar",self.close).pack()
-        self.label(self.summary,"Programador: Maycol Pérez",size=10,color="#aab4c0").pack(side="bottom",pady=8)
+        self.label(self.summary,"Programador: Maycol Pérez",size=10,color="#94A3B8").pack(side="bottom",pady=8)
         self.root.bind("<Escape>",lambda e:self.set_mode("normal"))
     def set_mode(self,mode):
         if self.ended:return
@@ -113,11 +135,11 @@ class Timer:
             self.root.minsize(200,110)
             self.root.overrideredirect(True)
             self.root.attributes("-topmost",True)
-            self.root.geometry("280x225+100+100")
+            self.root.geometry("280x245+100+100")
             self.bubble.pack(fill="both",expand=True)
         else:
-            self.root.minsize(350,680)
-            self.root.geometry(getattr(self,"normal_geometry","510x740"))
+            self.root.minsize(350,720)
+            self.root.geometry(getattr(self,"normal_geometry","540x790"))
             self.panel.pack(fill="both",expand=True,padx=18,pady=15)
             if mode=="full":self.root.attributes("-fullscreen",True)
     def drag_start(self,e):
@@ -145,10 +167,13 @@ class Timer:
         s=max(0,int(self.left+0.999))
         self.clock.set(f"{s//60:02d}:{s%60:02d}")
         self.score.set(f"{self.good} buenas · {self.bad} malas · {self.good+self.bad} total")
+        self.good_var.set(str(self.good));self.bad_var.set(str(self.bad));self.all_var.set(str(self.good+self.bad))
+        self.progress.set(max(0,min(100,self.left/self.duration*100)))
         self.exercise.set(f"Ejercicio #{self.good+self.bad+1}")
         self.start_label.set("Pausar" if self.running else "Continuar" if self.active else "Iniciar")
         color=RED if s<=10 else "#fbbf24" if s<=60 else GREEN
         self.big.configure(fg=color);self.small.configure(fg=color)
+        ttk.Style(self.root).configure("Timer.Horizontal.TProgressbar",background=color,lightcolor=color,darkcolor=color)
         for b in [self.ok,self.fail,self.bok,self.bfail]:b.configure(state="normal" if self.active and not self.ended else "disabled")
     def stop(self):
         if self.running:self.elapsed+=max(0,min(time.monotonic(),self.deadline)-self.segment)
@@ -158,26 +183,36 @@ class Timer:
     def begin(self):
         if self.ended or self.running:return
         if self.session_start is None:self.session_start=time.monotonic()
-        self.segment=time.monotonic();self.deadline=self.segment+self.left;self.active=self.running=True;self.paint()
+        self.segment=time.monotonic();self.deadline=self.segment+self.left;self.active=self.running=True;self.status.set("Calculando...");self.paint()
     def toggle(self):
         if self.running:
             if self.refresh():return
-            self.stop();self.paint()
-        else:self.begin()
+            self.stop();self.status.set("En pausa");self.paint()
+        else:
+            if not self.sync_duration():return
+            self.begin()
+    def sync_duration(self):
+        try:
+            m=int(self.minutes.get());s=int(self.seconds.get())
+            if not 0<=m<=180 or not 0<=s<=59 or m*60+s<=0:raise ValueError()
+        except ValueError:
+            self.status.set("Introduce un tiempo válido");return False
+        if m*60+s!=self.duration:self.duration=m*60+s;self.reset()
+        return True
     def configure(self):
         try:
             m=int(self.minutes.get());s=int(self.seconds.get())
             if not 0<=m<=180 or not 0<=s<=59 or m*60+s<=0:raise ValueError()
         except ValueError:
             messagebox.showerror("Tiempo","Introduce un tiempo válido.");return
-        self.duration=m*60+s;self.reset()
+        self.duration=m*60+s;self.reset();self.status.set("Tiempo configurado")
     def refresh(self):
         if not self.running:return False
         old=self.left;self.left=max(0,self.deadline-time.monotonic())
         if self.left<=0:
             self.stop();self.bad+=1;self.expired+=1;self.beep(True)
             self.status.set("Tiempo agotado: no resuelto")
-            self.reset();self.begin();return True
+            self.reset();self.begin();self.status.set("Tiempo agotado: no resuelto");return True
         for n in (60,30,10):
             if old>n>=self.left and n not in self.warned:
                 self.warned.add(n);self.beep();self.status.set(f"Quedan {n} segundos")
@@ -191,7 +226,7 @@ class Timer:
         if ok:self.good+=1
         else:self.bad+=1
         self.status.set("Ejercicio resuelto" if ok else "Ejercicio no resuelto")
-        self.reset();self.begin()
+        self.reset();self.begin();self.status.set("Ejercicio resuelto" if ok else "Ejercicio no resuelto")
     def finish(self):
         if self.ended:return
         self.refresh()
