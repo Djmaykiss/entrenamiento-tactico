@@ -1,11 +1,21 @@
 # ♞ Entrenamiento Táctico
 
-Reloj para ejercicios de ajedrez, sin cuentas ni base de datos. Prototipo para Android y Windows: modo normal, pantalla completa y ventana flotante desplazable de tamaño fijo, avisos a 60, 30 y 10 segundos, alarma final, resultados y resumen.
+Reloj de ejercicios de ajedrez sin cuentas ni base de datos.
 
-## Windows
-Instalar Python 3 con Tkinter y ejecutar `python windows/chess_timer.py`.
+## Windows: ejecución desde código fuente
+
+La compilación inicial del EXE terminó correctamente, pero Chrome bloqueó su descarga como peligrosa. No desactives las protecciones ni fuerces la descarga. La causa exacta no está confirmada y el binario no ha sido analizado ni firmado.
+
+Alternativa independiente: revisar el archivo [windows/chess_timer.py](windows/chess_timer.py), instalar Python 3 para Windows desde https://www.python.org/downloads/windows/ con Tkinter y guardar el archivo fuente desde GitHub. Desde su carpeta, ejecutar `py chess_timer.py`. No requiere paquetes de terceros. Seleccionar Burbuja para mantener la ventana encima de otras aplicaciones. No se ha probado aún en un equipo Windows real.
+
+## Web
+
+https://entrenamiento-tactico.netlify.app — temporizador y burbuja dentro de la página, no encima de otras aplicaciones.
 
 ## Android
-Abrir `android` en Android Studio, sincronizar Gradle con SDK 35 y generar el APK. Conceder permiso para mostrar sobre otras aplicaciones y activar la burbuja. Arrastrar el reloj para moverlo.
 
-Código fuente inicial; aún no se ha compilado ni probado en dispositivos reales. Los resultados se mantienen en memoria.
+Versión nativa pendiente.
+
+## Distribución del EXE
+
+Pendiente de análisis del archivo, revisión de la cadena de compilación y firma de código. Una compilación exitosa no garantiza la seguridad del binario.
