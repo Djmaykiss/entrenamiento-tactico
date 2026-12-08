@@ -1,0 +1,28 @@
+name: Compilar Windows
+on:
+  push:
+    paths:
+      - 'windows/**'
+      - '.github/workflows/windows.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Instalar compilador
+        run: python -m pip install pyinstaller
+      - name: Verificar sintaxis
+        run: python -m py_compile windows/chess_timer.py
+      - name: Compilar ejecutable
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Entrenamiento-Tactico windows/chess_timer.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Entrenamiento-Tactico-Windows
+          path: dist/Entrenamiento-Tactico.exe
+          if-no-files-found: error
