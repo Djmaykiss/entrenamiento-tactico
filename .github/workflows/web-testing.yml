@@ -1,0 +1,32 @@
+name: Empaquetar web de pruebas
+on:
+  push:
+    branches: [testing]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    if: github.ref == 'refs/heads/testing'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comprobar JavaScript
+        run: |
+          python - <<'PY'
+          import re, pathlib
+          p=pathlib.Path('web/entrenar.html')
+          scripts=re.findall(r'<script>(.*?)</script>',p.read_text(),re.S)
+          pathlib.Path('/tmp/tactico.js').write_text('\n'.join(scripts))
+          PY
+          node --check /tmp/tactico.js
+      - name: Preparar instrucciones
+        run: |
+          mkdir -p prueba
+          cp -R web prueba/web
+          printf 'Ejecuta python -m http.server 8000 --bind 127.0.0.1 --directory web y abre http://localhost:8000/entrenar.html\n' > prueba/LEEME.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Entrenamiento-Tactico-Web-Pruebas
+          path: prueba/
+          if-no-files-found: error
