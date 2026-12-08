@@ -6,6 +6,7 @@
  <uses-permission android:name="android.permission.VIBRATE"/>
  <application android:theme="@android:style/Theme.Material.NoActionBar" android:label="Entrenamiento Táctico" android:icon="@drawable/ic_timer" android:allowBackup="false" android:supportsRtl="true">
  <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+ <activity android:name=".SharedTestingActivity" android:label="Táctico · Pruebas Web" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
  <service android:name=".TimerService" android:exported="false" android:foregroundServiceType="specialUse"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User initiated chess training countdown and optional floating timer overlay"/></service>
  </application>
 </manifest>
