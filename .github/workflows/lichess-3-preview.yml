@@ -1,0 +1,68 @@
+name: Lichess 3.0 Android preview
+on:
+  push:
+    branches: [lichess-connect]
+    paths: ['.github/workflows/lichess-3-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Prepare isolated Android browser preview
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('android/app/build.gradle')
+          s=p.read_text().replace("applicationIdSuffix '.testing'", "applicationIdSuffix '.lichess3preview'").replace("versionName '1.0'", "versionName '3.0'")
+          p.write_text(s)
+          p=Path('android/app/src/main/AndroidManifest.xml')
+          p.write_text(p.read_text().replace('Entrenamiento Táctico Beta','Táctico 3.0 Lichess · Web preview'))
+          p=Path('android/app/src/main/java/com/markingwebs/tactico/SharedTestingActivity.java')
+          p.write_text('''package com.markingwebs.tactico;
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.widget.Button;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+          public final class SharedTestingActivity extends Activity {
+            @Override public void onCreate(Bundle state) {
+              super.onCreate(state);
+              LinearLayout layout=new LinearLayout(this);
+              layout.setOrientation(LinearLayout.VERTICAL);
+              layout.setPadding(32,32,32,32);
+              TextView title=new TextView(this);
+              title.setText("Entrenamiento Táctico 3.0 — Lichess\nPrueba web en el navegador; no es la edición nativa final.");
+              title.setTextSize(20);
+              layout.addView(title);
+              Button open=new Button(this);
+              open.setText("Abrir prueba Lichess 3.0");
+              open.setOnClickListener(v -> {
+                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://entrenamiento-tactico.netlify.app/lichess-3/"))); }
+                catch(Exception e) { title.setText("No se encontró un navegador compatible."); }
+              });
+              layout.addView(open);
+              setContentView(layout);
+            }
+          }
+          '''.replace('Lichess\nPrueba','Lichess\\nPrueba'))
+          PY
+      - name: Build APK
+        working-directory: android
+        run: gradle :app:assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lichess-3-Android-web-preview
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
