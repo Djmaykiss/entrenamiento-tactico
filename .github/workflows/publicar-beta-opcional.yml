@@ -1,0 +1,46 @@
+name: Publicar Beta opcional
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publicar-beta-opcional.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 8bd5393c91b39a0de263481e32daf5eb7d263bab
+      - name: Recuperar APK Beta exacto
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          gh api repos/$GH_REPO/actions/artifacts/16232685434/zip > beta.zip
+          echo '9df81a3739ad6675d0e5548c0ffda9f58c4e504ec9c085be1b2df207a07472b1  beta.zip' | sha256sum -c
+          unzip -p beta.zip app-debug.apk > release/Entrenamiento-Tactico-Beta-Android.apk
+          echo '3515f4829c88905c9416e7bd06aefcc5fed98b224d331d00c62b6659a81c1bbb  release/Entrenamiento-Tactico-Beta-Android.apk' | sha256sum -c
+      - name: Recuperar escritorio Beta 2.3 sin cambios
+        run: |
+          python3 - <<'PY'
+          import pathlib, hashlib, zlib, base64
+          source=pathlib.Path('web/entrenar.html').read_bytes()
+          assert hashlib.sha256(source).hexdigest()=='d2d99646fab30c64db3a9ed08e07a4a456d1fc524d136155e75de6c5591a5928'
+          old=b'/* No service worker in local test build: prevents stale assets. */</script></html>'
+          assert source.count(old)==1
+          html=source.replace(old,pathlib.Path('windows/beta-2.3-desktop.patch.txt').read_bytes())
+          assert hashlib.sha256(html).hexdigest()=='eb9c6e1f267453a69ecb05bc3278303c0a5489fd5653494c844cea43f06843d1'
+          template=pathlib.Path('windows/beta-2.3.pyw.template').read_bytes()
+          payload=base64.b85encode(zlib.compress(html,9))
+          file=template.replace(b'__PAYLOAD__',payload)
+          assert hashlib.sha256(file).hexdigest()=='ec9439d8be615ad543a5f6cdf358d18e27227241433b3a8049747bc91bef5191', 'El archivo no coincide con el entregado; no publicar.'
+          compile(file,'Beta-PC.pyw','exec')
+          pathlib.Path('release/Entrenamiento-Tactico-Beta-PC.pyw').write_bytes(file)
+          PY
+      - name: Publicar como pre-release, nunca reemplazar estable
+        run: |
+          gh release create beta-opcional-20261209 release/* --target 8bd5393c91b39a0de263481e32daf5eb7d263bab --title "Entrenamiento Táctico — Beta opcional" --notes "Versiones experimentales Android y Windows Python 2.3, separadas de la estable. APK de pruebas con identificador independiente; burbuja externa Android pendiente. Windows requiere Python, PyWebView y WebView2. Funcionamiento en dispositivos reales pendiente de validación." --prerelease --latest=false
