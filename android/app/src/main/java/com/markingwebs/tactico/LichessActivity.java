@@ -17,6 +17,7 @@ public final class LichessActivity extends Activity {
  private WebView web;
  static LichessActivity current;
  private boolean overlayRequested=false;
+ private boolean launchTrainingAfterOverlay=false;
  private static final int OVERLAY_REQUEST=701;
  private volatile String token="";
  private long retryAt=0;
@@ -37,6 +38,7 @@ public final class LichessActivity extends Activity {
   setContentView(web);web.loadUrl(HOME);
  }
  private void openUrl(String value){Uri u=Uri.parse(value);if(!"https".equals(u.getScheme()))return;runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception ignored){}});}
+ private void returnAfterLogin(){runOnUiThread(()->{if(isDestroyed())return;try{startActivity(new Intent(this,LichessActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT|Intent.FLAG_ACTIVITY_SINGLE_TOP));}catch(Exception ignored){}});}
  private void reply(int id,JSONObject out){runOnUiThread(()->{if(!isDestroyed())web.evaluateJavascript("window.nativeReply("+id+","+JSONObject.quote(out.toString())+")",null);});}
  private JSONObject result(boolean ok,String key,String value){JSONObject j=new JSONObject();try{j.put("ok",ok);j.put(key,value);}catch(JSONException ignored){}return j;}
  private static String enc(String s)throws Exception{return URLEncoder.encode(s,"UTF-8");}
@@ -56,18 +58,19 @@ public final class LichessActivity extends Activity {
     byte[] html=("<html><meta charset='utf-8'><meta name='viewport' content='width=device-width'><body>"+msg+"</body></html>").getBytes(StandardCharsets.UTF_8);OutputStream out=socket.getOutputStream();out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: "+html.length+"\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));out.write(html);out.flush();if(valid&&u.getQueryParameter("error")!=null)throw new IOException("Autorización cancelada.");}}
    if(code==null)throw new IOException("Autorización no completada.");
    String next=new JSONObject(callHttp("/api/token","application/json","","grant_type=authorization_code&code="+enc(code)+"&client_id="+enc(CLIENT)+"&redirect_uri="+enc(redirect)+"&code_verifier="+enc(verifier))).getString("access_token");
-   JSONObject profile=new JSONObject(callHttp("/api/account","application/json",next,null));token=next;return result(true,"user",profile.getString("username"));
+   JSONObject profile=new JSONObject(callHttp("/api/account","application/json",next,null));token=next;returnAfterLogin();return result(true,"user",profile.getString("username"));
   }finally{listener=null;}
  }
- private void overlayReady(boolean ok,String message){if(!isDestroyed())web.evaluateJavascript("window.androidOverlayReady("+ok+","+JSONObject.quote(message)+")",null);}
- private void showOverlay(){runOnUiThread(()->{if(isDestroyed())return;if(!android.provider.Settings.canDrawOverlays(this)){overlayRequested=true;try{startActivityForResult(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())),OVERLAY_REQUEST);}catch(Exception e){overlayRequested=false;overlayReady(false,"No se pudo abrir el permiso de superposición.");}return;}startOverlay();});}
+ private void overlayReady(boolean ok,String message){if(isDestroyed())return;boolean training=launchTrainingAfterOverlay;launchTrainingAfterOverlay=false;web.evaluateJavascript("window.androidOverlayReady("+ok+","+JSONObject.quote(message)+","+training+")",null);}
+ private void showOverlay(boolean training){runOnUiThread(()->{if(isDestroyed())return;launchTrainingAfterOverlay=training;if(!android.provider.Settings.canDrawOverlays(this)){overlayRequested=true;try{startActivityForResult(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())),OVERLAY_REQUEST);}catch(Exception e){overlayRequested=false;overlayReady(false,"No se pudo abrir el permiso de superposición.");}return;}startOverlay();});}
  private void startOverlay(){try{startForegroundService(new Intent(this,LichessOverlayService.class));}catch(Exception e){overlayReady(false,"No se pudo iniciar la burbuja: "+e.getMessage());}}
  @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==OVERLAY_REQUEST&&overlayRequested){overlayRequested=false;if(android.provider.Settings.canDrawOverlays(this))startOverlay();else overlayReady(false,"Activa Mostrar sobre otras aplicaciones para usar la burbuja.");}}
  void overlayRead(ValueCallback<String> callback){if(!isDestroyed())web.evaluateJavascript("JSON.stringify(window.androidOverlayState())",callback);}
  void overlayAction(String action){if(!isDestroyed())web.evaluateJavascript("window.androidOverlayAction("+JSONObject.quote(action)+")",null);}
  void overlayStatus(boolean ok,String message){overlayReady(ok,message);}
  private final class Bridge {
-  @JavascriptInterface public void showOverlay(){LichessActivity.this.showOverlay();}
+  @JavascriptInterface public void showOverlay(){LichessActivity.this.showOverlay(false);}
+  @JavascriptInterface public void startTrainingOverlay(){LichessActivity.this.showOverlay(true);}
   @JavascriptInterface public void hideOverlay(){runOnUiThread(()->stopService(new Intent(LichessActivity.this,LichessOverlayService.class)));}
   @JavascriptInterface public void open(String url){openUrl(url);}
   @JavascriptInterface public void call(int id,String method,String args){
