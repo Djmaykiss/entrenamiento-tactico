@@ -1,0 +1,84 @@
+# Entrenamiento Táctico Beta 2.3 — Michael Pérez / Markingwebs
+# Aplicación de escritorio independiente. Requiere Python 3, pywebview y WebView2.
+import base64, zlib, http.server, threading, pathlib, os, sys, subprocess, traceback
+from urllib.parse import urlsplit
+HTML = zlib.decompress(base64.b85decode('__PAYLOAD__'))
+BUBBLE = b'<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>\n*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101925;color:#f8fafc;font:14px system-ui;text-align:center}body{border:2px solid #00dc63;border-radius:18px;padding:8px 10px 12px;display:flex;flex-direction:column;justify-content:center;gap:clamp(2px,1.5vh,5px);position:relative}#drag{cursor:move;color:#9dacc0;font-size:12px;user-select:none}#hint{font-size:10px;color:#9dacc0}#clock{font-size:clamp(26px,min(16vw,22vh),95px);font-weight:750;letter-spacing:-.035em;font-variant-numeric:tabular-nums;line-height:1.1;color:#00dc63}#total{font-size:12px;color:#9dacc0}.track{height:7px;flex-shrink:0;background:#26384b;border-radius:99px;overflow:hidden;margin:3px 0}#fill{height:100%;border-radius:99px;background:#00dc63;width:100%}.row{display:flex;justify-content:center;gap:5px}button{border:1px solid #304155;border-radius:9px;color:white;background:#101925;padding:5px 9px;font:650 14px system-ui;cursor:pointer;min-height:32px}button:disabled{opacity:.4}#good{background:#08643e;border-color:#168a50}#bad{background:#54242e;border-color:#89404c}.end{width:100%;margin:2px 0}small{color:#9dacc0;font-size:11px}#grip{position:absolute;bottom:1px;right:2px;color:#00dc63;cursor:nwse-resize;touch-action:none;font-size:18px;line-height:1;user-select:none}a{color:inherit;text-decoration:none}\n</style><body><div id="drag" class="pywebview-drag-region">\xe2\xa0\xbf Arrastrar</div><div id="hint">Arrastra la esquina para ajustar</div><div id="clock">05:00</div><div id="total">Total 00:00:00</div><div class="track"><div id="fill"></div></div><div class="row"><button id="good">\xe2\x9c\x93</button><button id="toggle">\xe2\x96\xb6</button><button id="bad">\xe2\x9c\x97</button><button id="close">\xe2\x86\x97</button></div><button class="end" id="finish">Terminar</button><small>Michael P\xc3\xa9rez \xc2\xb7 Markingwebs</small><span id="grip" title="Cambiar tama\xc3\xb1o">\xe2\x97\xa2</span><script>\nconst q=id=>document.getElementById(id);let busy=false, ready=false;const actions=[];\nfunction render(s){if(!s)return;q(\'clock\').textContent=s.clock;q(\'clock\').style.color=s.color;q(\'total\').textContent=s.total;q(\'fill\').style.width=s.progress;q(\'fill\').style.background=s.color;q(\'toggle\').textContent=s.pause;q(\'good\').disabled=q(\'bad\').disabled=s.disabled;}\nasync function refresh(action){if(action)actions.push(action);if(!ready||busy)return;busy=true;try{const next=actions.shift();render(next?await window.pywebview.api.action(next):await window.pywebview.api.state());}catch(e){q(\'total\').textContent=\'Reconectando reloj\xe2\x80\xa6\';}finally{busy=false;if(actions.length)refresh();}}\nfor(const id of [\'good\',\'bad\',\'toggle\',\'close\',\'finish\'])q(id).onclick=()=>refresh(id);\nfunction init(){ready=true;refresh();}window.addEventListener(\'pywebviewready\',init);if(window.pywebview?.api?.state)init();setInterval(()=>refresh(),200);\n\nconst grip=q(\'grip\');let resizing=null,pending=null,sending=false;\nasync function resizeNext(){if(sending||!pending)return;sending=true;const size=pending;pending=null;try{await window.pywebview.api.resize_bubble(size[0],size[1]);}catch(e){}finally{sending=false;if(pending)resizeNext();}}\ngrip.onpointerdown=e=>{e.preventDefault();resizing={x:e.screenX,y:e.screenY,w:innerWidth,h:innerHeight};grip.setPointerCapture(e.pointerId);};\ngrip.onpointermove=e=>{if(!resizing)return;pending=[Math.max(230,Math.min(700,resizing.w+e.screenX-resizing.x)),Math.max(240,Math.min(650,resizing.h+e.screenY-resizing.y))];resizeNext();};\ngrip.onpointerup=grip.onpointercancel=()=>{resizing=null;};\n</script></body></html>'
+
+def alert(text, ask=False):
+    import tkinter as tk
+    from tkinter import messagebox
+    root=tk.Tk(); root.withdraw()
+    try:
+        if ask: return messagebox.askyesno('Entrenamiento Táctico',text)
+        messagebox.showerror('Entrenamiento Táctico',text)
+    finally: root.destroy()
+
+def main():
+    try:
+        import webview
+    except ImportError:
+        if not alert('Se necesita PyWebView para abrir el programa en su propia ventana. ¿Instalar esta dependencia de Python ahora?\n\nSe necesita conexión a Internet solo para esta instalación.', True): return
+        python = pathlib.Path(sys.executable).with_name('python.exe') if sys.platform=='win32' else pathlib.Path(sys.executable)
+        try:
+            subprocess.run([str(python), '-m', 'pip', 'install', 'pywebview'], check=True)
+            import webview
+        except Exception as e:
+            alert('No se pudo instalar PyWebView. Ejecuta en CMD: python -m pip install pywebview\n\n'+str(e)); return
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            path=urlsplit(self.path).path
+            if path in ('/', '/index.html', '/entrenar.html'): data=HTML
+            elif path=='/bubble.html': data=BUBBLE
+            else: self.send_error(404); return
+            self.send_response(200); self.send_header('Content-Type','text/html; charset=utf-8'); self.send_header('Cache-Control','no-store'); self.send_header('Content-Length',str(len(data))); self.end_headers(); self.wfile.write(data)
+        def log_message(self,*args): pass
+    try: server=http.server.ThreadingHTTPServer(('127.0.0.1',8765),Handler)
+    except OSError: alert('Cierra la otra instancia de Entrenamiento Táctico y vuelve a abrir. El puerto local 8765 está ocupado.'); return
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    profile=pathlib.Path(os.environ.get('LOCALAPPDATA',str(pathlib.Path.home()))) / 'Markingwebs' / 'EntrenamientoTactico' / 'WebView'
+    profile.mkdir(parents=True,exist_ok=True)
+    class Bridge:
+        def show_bubble(self):
+            bubble.show(); win.minimize(); return True
+        def hide_bubble(self):
+            win.restore(); win.show(); bubble.hide(); return True
+    class BubbleBridge:
+        def read(self, expression):
+            import json
+            result=win.evaluate_js("JSON.stringify("+expression+")")
+            return json.loads(result) if isinstance(result,str) else result
+        def resize_bubble(self, width, height):
+            bubble.resize(max(230,min(700,int(width))),max(240,min(650,int(height))))
+            return True
+        def state(self):
+            state=self.read('window.desktopState()')
+            if state and state.get('finished'):
+                win.restore(); win.show(); bubble.hide()
+            return state
+        def action(self, action):
+            if action not in ('good','bad','toggle','close','finish'): return None
+            import json
+            state=self.read('window.desktopAction('+json.dumps(action)+')')
+            if action in ('close','finish') or (state and state.get('finished')):
+                win.restore(); win.show(); bubble.hide()
+            return state
+    try:
+        win=webview.create_window('Entrenamiento Táctico Beta 2.3','http://127.0.0.1:8765/entrenar.html',js_api=Bridge(),width=980,height=820,min_size=(360,480),background_color='#080D16')
+        bubble=webview.create_window('Táctico · Reloj flotante','http://127.0.0.1:8765/bubble.html',width=270,height=264,min_size=(230,240),frameless=True,easy_drag=False,resizable=True,on_top=True,hidden=True,js_api=BubbleBridge(),background_color='#080D16')
+        # Hide instead of destroying the reusable floating window when its X is clicked.
+        def bubble_closing():
+            win.evaluate_js("window.desktopAction('close')"); win.restore(); win.show(); bubble.hide(); return False
+        bubble.events.closing += bubble_closing
+        def main_closed():
+            bubble.events.closing -= bubble_closing
+            bubble.destroy()
+        win.events.closed += main_closed
+        webview.start(gui='edgechromium' if sys.platform=='win32' else None,private_mode=False,storage_path=str(profile))
+    finally:
+        server.shutdown(); server.server_close()
+
+if __name__=='__main__':
+    try: main()
+    except Exception as e:
+        alert('No se pudo iniciar la ventana. Comprueba que Microsoft Edge WebView2 Runtime esté instalado.\n\n'+str(e))
