@@ -31,7 +31,7 @@ public final class LichessOverlayService extends Service {
   NotificationManager nm=getSystemService(NotificationManager.class);nm.createNotificationChannel(new NotificationChannel("lichess_overlay","Reloj flotante Lichess",NotificationManager.IMPORTANCE_LOW));
   PendingIntent pi=PendingIntent.getActivity(this,0,new Intent(this,LichessActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
   startForeground(32,new Notification.Builder(this,"lichess_overlay").setSmallIcon(R.drawable.ic_timer).setContentTitle("Entrenamiento Táctico 3.0").setContentText("Burbuja de entrenamiento activa").setContentIntent(pi).setOngoing(true).build());
-  if(root!=null)return START_NOT_STICKY;
+  if(root!=null){LichessActivity a=LichessActivity.current;if(a!=null)a.overlayStatus(true,"");return START_NOT_STICKY;}
   try{if(!Settings.canDrawOverlays(this))throw new IllegalStateException("Permiso de superposición requerido");show();LichessActivity a=LichessActivity.current;if(a!=null)a.overlayStatus(true,"");h.post(loop);}catch(Exception e){LichessActivity a=LichessActivity.current;if(a!=null)a.overlayStatus(false,"No se pudo mostrar la burbuja: "+e.getMessage());stopSelf();}
   return START_NOT_STICKY;
  }
