@@ -43,5 +43,5 @@ jobs:
             dist/Entrenamiento-Tactico-Pruebas.exe
             dist/Entrenamiento-Tactico-Streaming.exe
             dist/Entrenamiento-Tactico.exe
-            dist/Entrenamiento-Tactico-Setup.exe
+            dist/Entrenamiento-Tactico-Beta-Setup.exe
           if-no-files-found: error
