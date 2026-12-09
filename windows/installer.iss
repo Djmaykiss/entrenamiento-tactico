@@ -1,7 +1,7 @@
 [Setup]
 AppId={{DE96C0A2-2B8B-4C75-9B31-25D585644F90}
 AppName=Entrenamiento Táctico
-AppVersion=1.1
+AppVersion=2.0
 AppPublisher=Michael Pérez · Markingwebs
 AppPublisherURL=https://markingwebs.com/
 DefaultDirName={localappdata}\Programs\Entrenamiento Tactico
