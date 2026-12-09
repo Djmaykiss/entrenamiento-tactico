@@ -13,7 +13,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Android-3.0-Lichess
-          run-id: 48432026665
+          run-id: 48434378353
           github-token: ${{ github.token }}
           repository: Djmaykiss/entrenamiento-tactico
       - name: Publish verified build artifact as preview
@@ -26,4 +26,4 @@ jobs:
           test -s "$apk"
           unzip -t "$apk"
           sha256sum "$apk"
-          gh release create android-lichess-3-preview-20261209 "$apk" --target ed76dab107b7227dd65e5bd1696c04530a361047 --prerelease --title "Android 3.0 Lichess - prueba" --notes "APK compilado correctamente. Autorización Lichess, sincronización y burbuja flotante pendientes de validación en dispositivo real. No sustituye versiones anteriores."
+          gh release create android-lichess-3-preview-20261209-r2 "$apk" --target af812f24787b5330da646f237d17312816f83c46 --prerelease --title "Android 3.0 Lichess - prueba" --notes "APK actualizado: burbuja nativa, sincronización desde la superposición y regreso a la aplicación tras OAuth. Pendiente de validación en teléfono real. No sustituye versiones anteriores."
