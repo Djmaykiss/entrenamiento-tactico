@@ -1,0 +1,10 @@
+if('serviceWorker' in navigator && location.protocol==='https:')navigator.serviceWorker.register('/sw.js').catch(()=>{});</script><script>
+// Desktop-only integration; do not silently fall back to the internal bubble.
+(function(){
+const baseClose=closeFloat; let floating=false, opening=false;
+closeFloat=function(){baseClose();if(floating){floating=false;window.pywebview.api.hide_bubble().catch(()=>{});}};
+window.desktopState=function(){tick();return {clock:$('miniTime').textContent,total:$('miniTotal').textContent,color:$('miniTime').style.color,progress:$('miniFill').style.width,pause:$('mp').textContent,disabled:$('mg').disabled,finished:finished};};
+window.desktopAction=function(action){switch(action){case 'good':record(true);break;case 'bad':record(false);break;case 'toggle':toggle();break;case 'finish':finishTraining(false);break;case 'close':break;}if(action==='finish'||action==='close'){floating=false;baseClose();}return window.desktopState();};
+$('float').onclick=async function(){if(opening||floating)return;if(!window.pywebview?.api?.show_bubble){$('notice').textContent='La ventana de escritorio todavía se está inicializando. Intenta de nuevo.';return;}if(!running&&!syncDuration())return;opening=true;baseClose();try{if(document.fullscreenElement)await document.exitFullscreen();floating=true;setMode('float');await window.pywebview.api.show_bubble();}catch(e){floating=false;baseClose();$('notice').textContent='No se pudo abrir la burbuja externa: '+e;}finally{opening=false;}};
+})();
+</script></html>
