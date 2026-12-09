@@ -1,10 +1,9 @@
 name: Compilar Windows
 on:
   push:
-    branches: [main]
+    branches: [develop, testing]
     paths:
       - 'windows/**'
-      - 'web/**'
       - '.github/workflows/windows.yml'
   workflow_dispatch:
 permissions:
@@ -20,9 +19,9 @@ jobs:
       - name: Instalar compilador
         run: python -m pip install pyinstaller
       - name: Verificar sintaxis
-        run: python -m py_compile windows/shared_testing.py windows/Entrenamiento-Tactico-Streaming.pyw
+        run: python -m py_compile windows/chess_timer.py windows/Entrenamiento-Tactico-Streaming.pyw
       - name: Compilar ejecutable
-        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Entrenamiento-Tactico --add-data "web;web" windows/shared_testing.py
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Entrenamiento-Tactico windows/chess_timer.py
       - name: Compilar edición Streaming independiente
         run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name Entrenamiento-Tactico-Streaming windows/Entrenamiento-Tactico-Streaming.pyw
       - name: Instalar Inno Setup
