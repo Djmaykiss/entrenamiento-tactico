@@ -1,4 +1,4 @@
-name: Publicar Android 3.0 de prueba
+name: Publicar APK Android 3.0 directamente en la web
 on:
   push:
     branches: [main]
@@ -10,20 +10,33 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/download-artifact@v4
         with:
           name: Android-3.0-Lichess
           run-id: 48434378353
           github-token: ${{ github.token }}
           repository: Djmaykiss/entrenamiento-tactico
-      - name: Publish verified build artifact as preview
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: Djmaykiss/entrenamiento-tactico
+      - name: Verify and publish APK
         run: |
           set -eu
           apk=Entrenamiento-Tactico-3.0-Lichess-Android.apk
-          test -s "$apk"
+          echo "13fdd281f073c8de5dbb2fdef7347eb3da72aa3ef2f0bb66107eccc934bb7488  $apk" | sha256sum -c -
           unzip -t "$apk"
-          sha256sum "$apk"
-          gh release create android-lichess-3-preview-20261209-r2 "$apk" --target af812f24787b5330da646f237d17312816f83c46 --prerelease --title "Android 3.0 Lichess - prueba" --notes "APK actualizado: burbuja nativa, sincronización desde la superposición y regreso a la aplicación tras OAuth. Pendiente de validación en teléfono real. No sustituye versiones anteriores."
+          cp "$apk" web/lichess-3/Entrenamiento-Tactico-3.0-Lichess-Android-r2.apk
+          python - <<'PY'
+          from pathlib import Path
+          old='https://github.com/Djmaykiss/entrenamiento-tactico/releases/download/android-lichess-3-preview-20261209-r2/Entrenamiento-Tactico-3.0-Lichess-Android.apk'
+          new='/lichess-3/Entrenamiento-Tactico-3.0-Lichess-Android-r2.apk'
+          for p in map(Path,['web/index.html','web/descargas.html']):
+              s=p.read_text()
+              assert s.count(old)==1, p
+              p.write_text(s.replace(old,new))
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add web/lichess-3/Entrenamiento-Tactico-3.0-Lichess-Android-r2.apk web/index.html web/descargas.html
+          git commit -m "Publish verified Android 3.0 R2 APK on official website"
+          git push origin HEAD:main
