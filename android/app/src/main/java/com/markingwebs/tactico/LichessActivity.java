@@ -15,6 +15,9 @@ import org.json.*;
 
 public final class LichessActivity extends Activity {
  private WebView web;
+ static LichessActivity current;
+ private boolean overlayRequested=false;
+ private static final int OVERLAY_REQUEST=701;
  private volatile String token="";
  private long retryAt=0;
  private final ExecutorService executor=Executors.newSingleThreadExecutor();
@@ -23,7 +26,7 @@ public final class LichessActivity extends Activity {
  private static final String HOME="https://appassets.androidplatform.net/lichess3.html";
  private static final String CLIENT="markingwebs-tactico-android";
  @Override public void onCreate(Bundle state){
-  super.onCreate(state);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+  super.onCreate(state);current=this;getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   web=new WebView(this);web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);
   web.setWebChromeClient(new WebChromeClient());
   web.addJavascriptInterface(new Bridge(),"Android");
@@ -56,7 +59,16 @@ public final class LichessActivity extends Activity {
    JSONObject profile=new JSONObject(callHttp("/api/account","application/json",next,null));token=next;return result(true,"user",profile.getString("username"));
   }finally{listener=null;}
  }
+ private void overlayReady(boolean ok,String message){if(!isDestroyed())web.evaluateJavascript("window.androidOverlayReady("+ok+","+JSONObject.quote(message)+")",null);}
+ private void showOverlay(){runOnUiThread(()->{if(isDestroyed())return;if(!android.provider.Settings.canDrawOverlays(this)){overlayRequested=true;try{startActivityForResult(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())),OVERLAY_REQUEST);}catch(Exception e){overlayRequested=false;overlayReady(false,"No se pudo abrir el permiso de superposición.");}return;}startOverlay();});}
+ private void startOverlay(){try{startForegroundService(new Intent(this,LichessOverlayService.class));}catch(Exception e){overlayReady(false,"No se pudo iniciar la burbuja: "+e.getMessage());}}
+ @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==OVERLAY_REQUEST&&overlayRequested){overlayRequested=false;if(android.provider.Settings.canDrawOverlays(this))startOverlay();else overlayReady(false,"Activa Mostrar sobre otras aplicaciones para usar la burbuja.");}}
+ void overlayRead(ValueCallback<String> callback){if(!isDestroyed())web.evaluateJavascript("JSON.stringify(window.androidOverlayState())",callback);}
+ void overlayAction(String action){if(!isDestroyed())web.evaluateJavascript("window.androidOverlayAction("+JSONObject.quote(action)+")",null);}
+ void overlayStatus(boolean ok,String message){overlayReady(ok,message);}
  private final class Bridge {
+  @JavascriptInterface public void showOverlay(){LichessActivity.this.showOverlay();}
+  @JavascriptInterface public void hideOverlay(){runOnUiThread(()->stopService(new Intent(LichessActivity.this,LichessOverlayService.class)));}
   @JavascriptInterface public void open(String url){openUrl(url);}
   @JavascriptInterface public void call(int id,String method,String args){
    (method.equals("login")?loginExecutor:executor).execute(()->{try{
@@ -64,5 +76,5 @@ public final class LichessActivity extends Activity {
    }catch(Exception e){reply(id,result(false,"message",e.getMessage()==null?"Error de conexión":e.getMessage()));}});
   }
  }
- @Override protected void onDestroy(){try{if(listener!=null)listener.close();}catch(IOException ignored){}executor.shutdownNow();loginExecutor.shutdownNow();token="";if(web!=null){web.removeJavascriptInterface("Android");web.destroy();}super.onDestroy();}
+ @Override protected void onDestroy(){stopService(new Intent(this,LichessOverlayService.class));if(current==this)current=null;try{if(listener!=null)listener.close();}catch(IOException ignored){}executor.shutdownNow();loginExecutor.shutdownNow();token="";if(web!=null){web.removeJavascriptInterface("Android");web.destroy();}super.onDestroy();}
 }
