@@ -1,0 +1,32 @@
+name: Publicar descargas originales restauradas
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publicar-originales-20261208.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Recuperar archivos originales sin recompilar
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          gh api repos/$GH_REPO/actions/artifacts/16200778927/zip > android.zip
+          gh api repos/$GH_REPO/actions/artifacts/16200419871/zip > windows.zip
+          echo '414467edfc0414a1b5ecdb10ae7c59f40fbdb4d741ea090e8249449c4baa161c  android.zip' | sha256sum -c
+          echo '86063225faa3579a353318a69ca731aeac5d62d9eb3b634dafffee44d9dda599  windows.zip' | sha256sum -c
+          unzip -p android.zip app-debug.apk > release/Entrenamiento-Tactico-Android.apk
+          unzip -p windows.zip Entrenamiento-Tactico.exe > release/Entrenamiento-Tactico.exe
+          unzip -p windows.zip Entrenamiento-Tactico-Setup.exe > release/Entrenamiento-Tactico-Setup.exe
+          cd release
+          sha256sum Entrenamiento-Tactico-Android.apk > Entrenamiento-Tactico-Android.sha256
+          sha256sum *.exe > Windows.sha256
+      - name: Publicar únicamente archivos originales
+        run: |
+          gh release create android-original-20261208 release/* --target 76e59ef81a76401551a5c77ec44d2293aa769111 --title "Entrenamiento Táctico - versión original restaurada" --notes "Archivos originales recuperados de las compilaciones previas a las mejoras experimentales. Sin recompilar. APK de prueba y ejecutables Windows sin firma de distribución; conservar las protecciones de seguridad." --latest
