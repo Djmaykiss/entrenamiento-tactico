@@ -1,0 +1,29 @@
+name: Publicar Android 3.0 de prueba
+on:
+  push:
+    branches: [android-lichess-3]
+    paths: ['.github/workflows/publish-android-3-preview.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Android-3.0-Lichess
+          run-id: 48432026665
+          github-token: ${{ github.token }}
+          repository: Djmaykiss/entrenamiento-tactico
+      - name: Publish verified build artifact as preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Djmaykiss/entrenamiento-tactico
+        run: |
+          set -eu
+          apk=Entrenamiento-Tactico-3.0-Lichess-Android.apk
+          test -s "$apk"
+          unzip -t "$apk"
+          sha256sum "$apk"
+          gh release create android-lichess-3-preview-20261209 "$apk" --target ed76dab107b7227dd65e5bd1696c04530a361047 --prerelease --title "Android 3.0 Lichess - prueba" --notes "APK compilado correctamente. Autorización Lichess, sincronización y burbuja flotante pendientes de validación en dispositivo real. No sustituye versiones anteriores."
