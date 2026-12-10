@@ -50,7 +50,28 @@ public final class LichessActivity extends Activity {
   HttpURLConnection c=(HttpURLConnection)new URL("https://lichess.org"+path).openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(45000);c.setRequestProperty("Accept",accept);c.setRequestProperty("Cache-Control","no-cache");c.setRequestProperty("User-Agent","Markingwebs-Tactico-Android/3.0");if(!bearer.isEmpty())c.setRequestProperty("Authorization","Bearer "+bearer);
   try{if(body!=null){c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/x-www-form-urlencoded");try(OutputStream o=c.getOutputStream()){o.write(body.getBytes(StandardCharsets.UTF_8));}}int status=c.getResponseCode();if(status==429)retryAt=System.currentTimeMillis()+60000;if(status<200||status>=300)throw new IOException("Lichess HTTP "+status);return read(c.getInputStream());}finally{c.disconnect();}
  }
- private JSONObject login()throws Exception{
+ private static final String SESSION_KEY="lichess3-session-v1";
+ private javax.crypto.SecretKey sessionKey()throws Exception{
+  KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
+  if(ks.containsAlias(SESSION_KEY))return (javax.crypto.SecretKey)ks.getKey(SESSION_KEY,null);
+  javax.crypto.KeyGenerator kg=javax.crypto.KeyGenerator.getInstance("AES","AndroidKeyStore");
+  kg.init(new android.security.keystore.KeyGenParameterSpec.Builder(SESSION_KEY,android.security.keystore.KeyProperties.PURPOSE_ENCRYPT|android.security.keystore.KeyProperties.PURPOSE_DECRYPT).setBlockModes("GCM").setEncryptionPaddings("NoPadding").build());return kg.generateKey();
+ }
+ private void saveSession(String value)throws Exception{
+  javax.crypto.Cipher c=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");c.init(javax.crypto.Cipher.ENCRYPT_MODE,sessionKey());
+  String encrypted=Base64.encodeToString(c.getIV(),Base64.NO_WRAP)+":"+Base64.encodeToString(c.doFinal(value.getBytes(StandardCharsets.UTF_8)),Base64.NO_WRAP);
+  if(!getSharedPreferences("lichess_session",MODE_PRIVATE).edit().putString("encrypted",encrypted).commit())throw new IOException("No se pudo guardar la sesión.");
+ }
+ private void forgetSession()throws Exception{if(!getSharedPreferences("lichess_session",MODE_PRIVATE).edit().remove("encrypted").commit())throw new IOException("No se pudo cerrar la sesión guardada.");token="";}
+ private synchronized JSONObject restoreSession()throws Exception{
+  String value=getSharedPreferences("lichess_session",MODE_PRIVATE).getString("encrypted","");
+  if(value.isEmpty())return result(false,"message","");
+  try{String[] parts=value.split(":",2);javax.crypto.Cipher c=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");c.init(javax.crypto.Cipher.DECRYPT_MODE,sessionKey(),new javax.crypto.spec.GCMParameterSpec(128,Base64.decode(parts[0],Base64.NO_WRAP)));String saved=new String(c.doFinal(Base64.decode(parts[1],Base64.NO_WRAP)),StandardCharsets.UTF_8);
+   JSONObject account=new JSONObject(callHttp("/api/account","application/json",saved,null));token=saved;return result(true,"user",account.getString("username"));
+  }catch(IOException e){if("Lichess HTTP 401".equals(e.getMessage())){forgetSession();return result(false,"message","Autorización vencida. Inicia sesión nuevamente.");}throw e;}
+ }
+ private synchronized JSONObject login()throws Exception{
+  JSONObject restored=restoreSession();if(restored.optBoolean("ok"))return restored;
   String verifier=random(),state=random();String challenge=Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII)),Base64.URL_SAFE|Base64.NO_WRAP|Base64.NO_PADDING);
   try(ServerSocket server=new ServerSocket(0,4,InetAddress.getByName("127.0.0.1"))){listener=server;server.setSoTimeout(180000);String redirect="http://127.0.0.1:"+server.getLocalPort()+"/callback";
    openAuthorization("https://lichess.org/oauth?response_type=code&client_id="+enc(CLIENT)+"&redirect_uri="+enc(redirect)+"&scope="+enc("puzzle:read board:play")+"&state="+enc(state)+"&code_challenge="+enc(challenge)+"&code_challenge_method=S256");
@@ -59,7 +80,7 @@ public final class LichessActivity extends Activity {
     byte[] html=("<html><meta charset='utf-8'><meta name='viewport' content='width=device-width'><body>"+msg+(code!=null?"<p><a href='markingwebs-tactico-lichess3://return'>Volver a Entrenamiento Táctico</a></p>":"")+"</body></html>").getBytes(StandardCharsets.UTF_8);OutputStream out=socket.getOutputStream();out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: "+html.length+"\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));out.write(html);out.flush();if(valid&&u.getQueryParameter("error")!=null)throw new IOException("Autorización cancelada.");}}
    if(code==null)throw new IOException("Autorización no completada.");
    String next=new JSONObject(callHttp("/api/token","application/json","","grant_type=authorization_code&code="+enc(code)+"&client_id="+enc(CLIENT)+"&redirect_uri="+enc(redirect)+"&code_verifier="+enc(verifier))).getString("access_token");
-   JSONObject profile=new JSONObject(callHttp("/api/account","application/json",next,null));token=next;returnAfterLogin();return result(true,"user",profile.getString("username"));
+   JSONObject profile=new JSONObject(callHttp("/api/account","application/json",next,null));saveSession(next);token=next;returnAfterLogin();return result(true,"user",profile.getString("username"));
   }finally{listener=null;}
  }
  private void overlayReady(boolean ok,String message){if(isDestroyed())return;boolean training=launchTrainingAfterOverlay;launchTrainingAfterOverlay=false;web.evaluateJavascript("window.androidOverlayReady("+ok+","+JSONObject.quote(message)+","+training+")",null);}
@@ -76,7 +97,7 @@ public final class LichessActivity extends Activity {
   @JavascriptInterface public void open(String url){openUrl(url);}
   @JavascriptInterface public void call(int id,String method,String args){
    (method.equals("login")?loginExecutor:executor).execute(()->{try{
-    JSONObject out;switch(method){case "login":out=login();break;case "logout":token="";out=result(true,"message","Sesión cerrada");break;case "request":JSONObject q=new JSONObject(args);String p=q.getString("path"),accept=q.getString("accept");if(!p.matches("/api/(account|puzzle/activity(?:\\?.*)?|games/user/[A-Za-z0-9_-]+(?:\\?.*)?)")||token.isEmpty())throw new IOException("Solicitud no autorizada");out=result(true,"body",callHttp(p,accept,token,null));break;default:throw new IOException("Acción desconocida");}reply(id,out);
+    JSONObject out;switch(method){case "login":out=login();break;case "restore":out=restoreSession();break;case "logout":forgetSession();out=result(true,"message","Sesión cerrada");break;case "request":JSONObject q=new JSONObject(args);String p=q.getString("path"),accept=q.getString("accept");if(!p.matches("/api/(account|puzzle/activity(?:\\?.*)?|games/user/[A-Za-z0-9_-]+(?:\\?.*)?)")||token.isEmpty())throw new IOException("Solicitud no autorizada");out=result(true,"body",callHttp(p,accept,token,null));break;default:throw new IOException("Acción desconocida");}reply(id,out);
    }catch(Exception e){reply(id,result(false,"message",e.getMessage()==null?"Error de conexión":e.getMessage()));}});
   }
  }
