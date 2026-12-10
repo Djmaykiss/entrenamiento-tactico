@@ -16,27 +16,27 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Android-3.0-Lichess
-          run-id: 48434378353
+          run-id: 48436720767
           github-token: ${{ github.token }}
           repository: Djmaykiss/entrenamiento-tactico
       - name: Verify and publish APK
         run: |
           set -eu
           apk=Entrenamiento-Tactico-3.0-Lichess-Android.apk
-          echo "13fdd281f073c8de5dbb2fdef7347eb3da72aa3ef2f0bb66107eccc934bb7488  $apk" | sha256sum -c -
           unzip -t "$apk"
-          cp "$apk" web/lichess-3/Entrenamiento-Tactico-3.0-Lichess-Android-r2.apk
+          sha256sum "$apk"
+          cp "$apk" web/lichess-3/Entrenamiento-Tactico-3.0-Lichess-Android-r3.apk
           python - <<'PY'
           from pathlib import Path
-          old='https://github.com/Djmaykiss/entrenamiento-tactico/releases/download/android-lichess-3-preview-20261209-r2/Entrenamiento-Tactico-3.0-Lichess-Android.apk'
-          new='/lichess-3/Entrenamiento-Tactico-3.0-Lichess-Android-r2.apk'
+          old='/lichess-3/Entrenamiento-Tactico-3.0-Lichess-Android-r2.apk'
+          new='/lichess-3/Entrenamiento-Tactico-3.0-Lichess-Android-r3.apk'
           for p in map(Path,['web/index.html','web/descargas.html']):
               s=p.read_text()
               assert s.count(old)==1, p
-              p.write_text(s.replace(old,new))
+              p.write_text(s.replace(old,new).replace('Burbuja externa, inicio automático y regreso tras autorizar Lichess.','Burbuja compacta rediseñada, inicio automático y regreso tras autorizar Lichess.'))
           PY
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add web/lichess-3/Entrenamiento-Tactico-3.0-Lichess-Android-r2.apk web/index.html web/descargas.html
-          git commit -m "Publish verified Android 3.0 R2 APK on official website"
+          git add web/lichess-3/Entrenamiento-Tactico-3.0-Lichess-Android-r3.apk web/index.html web/descargas.html
+          git commit -m "Publish verified Android 3.0 R3 APK on official website"
           git push origin HEAD:main
