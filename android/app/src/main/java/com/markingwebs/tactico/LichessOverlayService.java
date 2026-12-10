@@ -14,7 +14,7 @@ public final class LichessOverlayService extends Service {
  private WindowManager wm;
  private WindowManager.LayoutParams lp;
  private LinearLayout root;
- private TextView clock,total;
+ private TextView clock,total,counts;
  private ProgressBar progress;
  private Button good,bad,pause;
  private final Handler h=new Handler(Looper.getMainLooper());
@@ -22,7 +22,7 @@ public final class LichessOverlayService extends Service {
  private final Runnable loop=new Runnable(){public void run(){
   LichessActivity a=LichessActivity.current;
   if(a==null||a.isDestroyed()||!Settings.canDrawOverlays(LichessOverlayService.this)){stopSelf();return;}
-  if(!reading){reading=true;a.overlayRead(raw->{reading=false;try{Object value=new JSONTokener(raw).nextValue();if(!(value instanceof String))return;JSONObject j=new JSONObject((String)value);if(j.optBoolean("finished")){stopSelf();return;}if(root==null)return;clock.setText(j.optString("clock","--:--"));total.setText(j.optString("total"));pause.setText(j.optString("pause","▶"));good.setEnabled(!j.optBoolean("disabled"));bad.setEnabled(!j.optBoolean("disabled"));progress.setProgress((int)(10*j.optDouble("progress",0)));String c=j.optString("color");try{int color;if(c.startsWith("rgb")){String[] p=c.replaceAll("[^0-9,]","").split(",");color=Color.rgb(Integer.parseInt(p[0]),Integer.parseInt(p[1]),Integer.parseInt(p[2]));}else color=Color.parseColor(c);clock.setTextColor(color);progress.setProgressTintList(android.content.res.ColorStateList.valueOf(color));}catch(Exception ignored){} }catch(Exception ignored){} });}
+  if(!reading){reading=true;a.overlayRead(raw->{reading=false;try{Object value=new JSONTokener(raw).nextValue();if(!(value instanceof String))return;JSONObject j=new JSONObject((String)value);if(j.optBoolean("finished")){stopSelf();return;}if(root==null)return;clock.setText(j.optString("clock","--:--"));total.setText(j.optString("total"));counts.setText("✓ "+j.optInt("good")+"     ✗ "+j.optInt("bad"));pause.setText(j.optString("pause","▶"));good.setEnabled(!j.optBoolean("disabled"));bad.setEnabled(!j.optBoolean("disabled"));progress.setProgress((int)(10*j.optDouble("progress",0)));String c=j.optString("color");try{int color;if(c.startsWith("rgb")){String[] p=c.replaceAll("[^0-9,]","").split(",");color=Color.rgb(Integer.parseInt(p[0]),Integer.parseInt(p[1]),Integer.parseInt(p[2]));}else color=Color.parseColor(c);clock.setTextColor(color);progress.setProgressTintList(android.content.res.ColorStateList.valueOf(color));}catch(Exception ignored){} }catch(Exception ignored){} });}
   h.postDelayed(this,250);
  }};
  private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -43,7 +43,7 @@ public final class LichessOverlayService extends Service {
  private void show(){
   root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(10),dp(9),dp(10),dp(8));root.setBackground(shape(0xff101a25,0xff00d965,18));
   TextView drag=label("⠿ Arrastrar",12,0xffb2c0d2);label("Arrastra la esquina para ajustar",10,0xffa9b9ca);
-  clock=label("05:00",40,0xff00d965);clock.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);clock.setIncludeFontPadding(false);total=label("Total 00:00:00",12,0xffb2c0d2);
+  clock=label("05:00",40,0xff00d965);clock.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);clock.setIncludeFontPadding(false);total=label("Total 00:00:00",12,0xffb2c0d2);counts=label("✓ 0     ✗ 0",12,0xffcbd5e1);
   progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(1000);progress.setProgress(1000);progress.setProgressTintList(android.content.res.ColorStateList.valueOf(0xff00d965));progress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff263545));LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,dp(7));pp.setMargins(0,dp(5),0,dp(4));root.addView(progress,pp);
   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);root.addView(row,new LinearLayout.LayoutParams(-1,-2));good=button(row,"✓",()->action("good"),0xff164737,false);pause=button(row,"▶",()->action("toggle"),0xff152333,false);bad=button(row,"✗",()->action("bad"),0xff432933,false);button(row,"↗",()->returnToApp(),0xff152333,false);
   LinearLayout controls=new LinearLayout(this);root.addView(controls,new LinearLayout.LayoutParams(-1,-2));button(controls,"Terminar",()->{action("finish");returnToApp();},0xff101a25,true);
