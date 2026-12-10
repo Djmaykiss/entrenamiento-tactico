@@ -16,7 +16,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Android-3.0-Lichess
-          run-id: 48436720767
+          run-id: 48439007104
           github-token: ${{ github.token }}
           repository: Djmaykiss/entrenamiento-tactico
       - name: Verify and publish APK
@@ -25,18 +25,18 @@ jobs:
           apk=Entrenamiento-Tactico-3.0-Lichess-Android.apk
           unzip -t "$apk"
           sha256sum "$apk"
-          cp "$apk" web/lichess-3/Entrenamiento-Tactico-3.0-Lichess-Android-r3.apk
+          cp "$apk" web/lichess-3/Entrenamiento-Tactico-3.0-Lichess-Android-r4.apk
           python - <<'PY'
           from pathlib import Path
-          old='/lichess-3/Entrenamiento-Tactico-3.0-Lichess-Android-r2.apk'
-          new='/lichess-3/Entrenamiento-Tactico-3.0-Lichess-Android-r3.apk'
+          old='/lichess-3/Entrenamiento-Tactico-3.0-Lichess-Android-r3.apk'
+          new='/lichess-3/Entrenamiento-Tactico-3.0-Lichess-Android-r4.apk'
           for p in map(Path,['web/index.html','web/descargas.html']):
               s=p.read_text()
               assert s.count(old)==1, p
-              p.write_text(s.replace(old,new).replace('Burbuja externa, inicio automático y regreso tras autorizar Lichess.','Burbuja compacta rediseñada, inicio automático y regreso tras autorizar Lichess.'))
+              p.write_text(s.replace(old,new))
           PY
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add web/lichess-3/Entrenamiento-Tactico-3.0-Lichess-Android-r3.apk web/index.html web/descargas.html
-          git commit -m "Publish verified Android 3.0 R3 APK on official website"
+          git add web/lichess-3/Entrenamiento-Tactico-3.0-Lichess-Android-r4.apk web/index.html web/descargas.html
+          git commit -m "Publish verified Android 3.0 R4 APK on official website"
           git push origin HEAD:main
